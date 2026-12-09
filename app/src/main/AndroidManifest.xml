@@ -18,7 +18,7 @@
     </queries>
 
     <application
-        android:label="Календарь с голосом"
+        android:label="Не забыть"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:allowBackup="true">
@@ -34,7 +34,7 @@
 
         <service
             android:name=".CalendarListener"
-            android:label="Календарь с голосом"
+            android:label="Не забыть"
             android:exported="true"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter>

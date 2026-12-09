@@ -105,7 +105,7 @@ class MainActivity : Activity() {
 
     // ================= ГЛАВНАЯ =================
     private fun buildMain() {
-        content.addView(h1("Календарь с голосом"))
+        content.addView(h1("Не забыть"))
 
         val st = status()
         card(if (st.ok) ACTIVE else WARN) {

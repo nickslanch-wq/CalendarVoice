@@ -31,5 +31,5 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: v2.0.${{ github.run_number }}
-          name: Календарь с голосом v2.0.${{ github.run_number }} (${{ env.SIGN }})
+          name: Не забыть v2.0.${{ github.run_number }} (${{ env.SIGN }})
           files: CalendarWithVoice.apk
