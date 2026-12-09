@@ -17,7 +17,9 @@ jobs:
           KS_PASS: ${{ secrets.KS_PASS }}
         run: |
           if [ -n "$KEYSTORE_B64" ]; then
-            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            printf "%s" "$KEYSTORE_B64" | tr -cd "A-Za-z0-9+/=" | base64 -d > "$RUNNER_TEMP/release.jks"
+            export KS_PASS="$(printf "%s" "$KS_PASS" | tr -d " \r\n\t")"
+            keytool -list -keystore "$RUNNER_TEMP/release.jks" -storepass "$KS_PASS" | grep -i "calendarvoice"
             KS_FILE="$RUNNER_TEMP/release.jks" gradle assembleRelease
             cp app/build/outputs/apk/release/app-release.apk CalendarWithVoice.apk
             echo "SIGN=постоянная подпись" >> $GITHUB_ENV
