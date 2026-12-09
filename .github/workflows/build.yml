@@ -12,12 +12,11 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: "8.9" }
       - run: gradle assembleDebug
+      - run: cp app/build/outputs/apk/debug/app-debug.apk CalendarWithVoice.apk
       - uses: actions/upload-artifact@v4
-        with:
-          name: CalendarVoice-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+        with: { name: CalendarWithVoice-apk, path: CalendarWithVoice.apk }
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.${{ github.run_number }}
-          name: Календарь вслух v1.0.${{ github.run_number }}
-          files: app/build/outputs/apk/debug/app-debug.apk
+          tag_name: v1.1.${{ github.run_number }}
+          name: Календарь с голосом v1.1.${{ github.run_number }}
+          files: CalendarWithVoice.apk

@@ -1,4 +1,4 @@
-// Календарь вслух (c) Павел Пилецкий
+// Календарь с голосом (c) Павел Пилецкий
 package ru.piletsky.calendarvoice
 
 import android.content.Context
@@ -9,6 +9,26 @@ object Prefs {
 
     fun enabled(c: Context) = p(c).getBoolean("enabled", true)
     fun setEnabled(c: Context, v: Boolean) = p(c).edit().putBoolean("enabled", v).apply()
+
+    const val OUT_AUTO = 0
+    const val OUT_SPEAKER = 1
+    const val OUT_HEADPHONES = 2
+    fun output(c: Context) = p(c).getInt("output", OUT_AUTO)
+    fun setOutput(c: Context, v: Int) = p(c).edit().putInt("output", v).apply()
+    fun outputName(v: Int) = when (v) {
+        OUT_SPEAKER -> "динамик"
+        OUT_HEADPHONES -> "только наушники"
+        else -> "авто"
+    }
+
+    /** true — приглушать видео/музыку, false — ставить на паузу */
+    fun duck(c: Context) = p(c).getBoolean("duck", false)
+    fun setDuck(c: Context, v: Boolean) = p(c).edit().putBoolean("duck", v).apply()
+
+    fun voice(c: Context): String? = p(c).getString("voice", null)
+    fun setVoice(c: Context, v: String) = p(c).edit().putString("voice", v).apply()
+    fun rate(c: Context) = p(c).getFloat("rate", 1.0f)
+    fun setRate(c: Context, v: Float) = p(c).edit().putFloat("rate", v).apply()
 
     fun quietOn(c: Context) = p(c).getBoolean("quiet_on", true)
     fun setQuietOn(c: Context, v: Boolean) = p(c).edit().putBoolean("quiet_on", v).apply()

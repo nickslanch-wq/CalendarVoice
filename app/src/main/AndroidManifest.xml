@@ -1,13 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Календарь вслух (c) Павел Пилецкий -->
+<!-- Календарь с голосом (c) Павел Пилецкий -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
-        android:label="Календарь вслух"
-        android:icon="@android:drawable/ic_lock_silent_mode_off"
+        android:label="Календарь с голосом"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:allowBackup="true">
-
 
         <activity
             android:name=".MainActivity"
@@ -20,7 +22,7 @@
 
         <service
             android:name=".CalendarListener"
-            android:label="Календарь вслух"
+            android:label="Календарь с голосом"
             android:exported="true"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter>

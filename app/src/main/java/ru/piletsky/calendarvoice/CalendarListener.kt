@@ -1,39 +1,29 @@
-// Календарь вслух (c) Павел Пилецкий
+// Календарь с голосом (c) Павел Пилецкий
 package ru.piletsky.calendarvoice
 
 import android.app.Notification
 import android.app.NotificationManager
-import android.content.Context
 import android.media.AudioManager
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
-import android.speech.tts.TextToSpeech
 import java.util.Calendar
-import java.util.Locale
 
-class CalendarListener : NotificationListenerService(), TextToSpeech.OnInitListener {
+class CalendarListener : NotificationListenerService() {
 
-    private var tts: TextToSpeech? = null
-    private var ttsReady = false
-    private val pending = mutableListOf<String>()
+    private lateinit var speaker: Speaker
     private val spoken = LinkedHashMap<String, String>() // key уведомления -> озвученный текст
 
     override fun onCreate() {
         super.onCreate()
-        tts = TextToSpeech(this, this)
+        speaker = Speaker(this)
     }
 
-    override fun onInit(status: Int) {
-        if (status != TextToSpeech.SUCCESS) return
-        tts?.language = Locale("ru", "RU")
-        ttsReady = true
-        pending.forEach { speak(it) }
-        pending.clear()
-    }
+    override fun onListenerConnected() = StatusNotif.update(this)
+    override fun onListenerDisconnected() = StatusNotif.cancel(this)
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
+        if (sbn.packageName !in CALENDAR_PACKAGES) return
         val n = sbn.notification
-        if (!isCalendar(sbn)) return
         if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return // сводка «3 напоминания»
         if (!Prefs.enabled(this)) return
 
@@ -50,32 +40,25 @@ class CalendarListener : NotificationListenerService(), TextToSpeech.OnInitListe
         if (spoken.size > 100) spoken.remove(spoken.keys.first())
 
         if (isSilenced()) return
-        val full = "Календарь. $phrase"
-        if (ttsReady) speak(full) else pending.add(full)
+        speaker.say("Календарь. $phrase")
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
         spoken.remove(sbn.key)
     }
 
-    private fun isCalendar(sbn: StatusBarNotification): Boolean =
-        sbn.packageName in CALENDAR_PACKAGES
-
     /** Молчим: беззвучный / вибро / «Не беспокоить» / тихие часы */
     private fun isSilenced(): Boolean {
-        val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val am = getSystemService(AudioManager::class.java)
         if (am.ringerMode != AudioManager.RINGER_MODE_NORMAL) return true
-        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val nm = getSystemService(NotificationManager::class.java)
         if (nm.currentInterruptionFilter > NotificationManager.INTERRUPTION_FILTER_ALL) return true
         return Prefs.inQuietHours(this, Calendar.getInstance())
     }
 
-    private fun speak(s: String) {
-        tts?.speak(s, TextToSpeech.QUEUE_ADD, null, s.hashCode().toString())
-    }
-
     override fun onDestroy() {
-        tts?.shutdown()
+        speaker.release()
+        StatusNotif.cancel(this)
         super.onDestroy()
     }
 
