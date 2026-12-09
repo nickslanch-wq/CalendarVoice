@@ -64,7 +64,7 @@ class MainActivity : Activity() {
                     Prefs.setRate(this@MainActivity, 0.5f + p / 10f); showRate()
                 }
                 override fun onStartTrackingTouch(s: SeekBar) {}
-                override fun onStopTrackingTouch(s: SeekBar) = test()
+                override fun onStopTrackingTouch(s: SeekBar) { test() }
             })
         })
         root.addView(button("Проверить голос") { test() })
@@ -149,7 +149,7 @@ class MainActivity : Activity() {
     /** Обновить постоянное уведомление после смены настроек */
     private fun changed() { if (granted()) StatusNotif.update(this) }
 
-    private fun test() = speaker.say("Календарь. Планёрка в десять. Кабинет пять, возьми отчёт по связи.")
+    private fun test() { speaker.say("Календарь. Планёрка в десять. Кабинет пять, возьми отчёт по связи.") }
 
     private fun pickVoice() {
         val voices = speaker.ruVoices()
