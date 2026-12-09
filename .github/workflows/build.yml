@@ -40,3 +40,10 @@ jobs:
           tag_name: v2.0.${{ github.run_number }}
           name: Не забыть v2.0.${{ github.run_number }} (${{ env.SIGN }})
           files: CalendarWithVoice.apk
+      - name: APK в ветку apk (для загрузки в RuStore)
+        run: |
+          mkdir -p /tmp/apkout && cp CalendarWithVoice.apk /tmp/apkout/NeZabyt-${{ github.run_number }}.apk
+          git config user.name "build-bot"; git config user.email "build-bot@users.noreply.github.com"
+          git checkout --orphan apk && git rm -rf --cached . >/dev/null
+          cp /tmp/apkout/*.apk . && git add -f NeZabyt-*.apk && git commit -m "APK ${{ env.SIGN }}"
+          git push -f origin apk
