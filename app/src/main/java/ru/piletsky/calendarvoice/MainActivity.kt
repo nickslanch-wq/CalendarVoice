@@ -51,6 +51,7 @@ class MainActivity : Activity() {
     private lateinit var speaker: Speaker
     private lateinit var content: LinearLayout
     private lateinit var tabBar: LinearLayout
+    private lateinit var scroll: ScrollView
     private var tab = 0
     private val TABS = listOf("Главная", "Приложения", "Настройки")
 
@@ -63,13 +64,21 @@ class MainActivity : Activity() {
         window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
         speaker = Speaker(this)
         tab = savedInstanceState?.getInt("tab") ?: 0
+        // Демо-настройки для скриншотов: только в отладочной сборке
+        if (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0 &&
+            intent.getBooleanExtra("demo", false)) {
+            Prefs.setName(this, "Николай")
+            listOf("calendar", "sms", "mail").forEach { Prefs.setCat(this, it, true) }
+            Prefs.setRepeatMin(this, 5)
+        }
 
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(BG) }
         content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(16), dp(16), dp(24))
         }
-        root.addView(ScrollView(this).apply { addView(content); isFillViewport = true },
+        scroll = ScrollView(this).apply { addView(content); isFillViewport = true }
+        root.addView(scroll,
             LinearLayout.LayoutParams(-1, 0, 1f))
         tabBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -97,7 +106,7 @@ class MainActivity : Activity() {
                 typeface = if (i == tab) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
                 minHeight = dp(48)
                 if (i == tab) background = round(ACTIVE, 24)
-                setOnClickListener { tab = i; render() }
+                setOnClickListener { tab = i; render(); scroll.scrollTo(0, 0) }
             }, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(4), 0, dp(4), 0) })
         }
         if (granted()) StatusNotif.update(this)

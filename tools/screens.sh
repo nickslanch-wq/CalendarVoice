@@ -12,27 +12,7 @@ curl -sL -o rhvoice.apk https://f-droid.org/repo/com.github.olga_yakovleva.rhvoi
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb shell pm grant $P android.permission.POST_NOTIFICATIONS || true
 adb shell cmd notification allow_listener $P/$P.CalendarListener
-adb shell am start -n $P/.MainActivity; sleep 5; adb shell am force-stop $P
-adb root; sleep 4; adb wait-for-device
-cat > settings.xml <<'X'
-<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
-<map>
-    <boolean name="enabled" value="true" />
-    <set name="cats">
-        <string>calendar</string>
-        <string>telegram</string>
-        <string>max</string>
-        <string>sms</string>
-        <string>mail</string>
-    </set>
-    <string name="name">Николай</string>
-    <boolean name="quiet_on" value="true" />
-    <int name="repeat_min" value="5" />
-</map>
-X
-adb push settings.xml /data/local/tmp/settings.xml
-U=$(adb shell stat -c %u /data/data/$P | tr -d '\r')
-adb shell "mkdir -p /data/data/$P/shared_prefs; cp /data/local/tmp/settings.xml /data/data/$P/shared_prefs/settings.xml; chown -R $U:$U /data/data/$P/shared_prefs; chmod 660 /data/data/$P/shared_prefs/settings.xml; restorecon -R /data/data/$P/shared_prefs"
+adb shell am start -n $P/.MainActivity --ez demo true; sleep 5; adb shell am force-stop $P
 # чистая строка состояния
 adb shell settings put global sysui_demo_allowed 1
 adb shell am broadcast -a com.android.systemui.demo -e command enter
