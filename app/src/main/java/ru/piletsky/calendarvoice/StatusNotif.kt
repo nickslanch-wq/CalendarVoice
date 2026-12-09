@@ -20,7 +20,9 @@ object StatusNotif {
                 .apply { setShowBadge(false) }
         )
         val text = if (!Prefs.enabled(c)) "Пауза — озвучка выключена" else buildString {
-            append("Слушаю календарь · ").append(Prefs.outputName(Prefs.output(c)))
+            val (n, list) = Sources.summary(c)
+            append(if (n == 0) "Источники не выбраны" else "Слушаю: $list")
+            append(" · ").append(Prefs.outputName(Prefs.output(c)))
             if (Prefs.quietOn(c)) append(" · тихо ${Prefs.fmt(Prefs.quietFrom(c))}–${Prefs.fmt(Prefs.quietTo(c))}")
         }
         val pi = PendingIntent.getActivity(
@@ -28,7 +30,7 @@ object StatusNotif {
         )
         val n = Notification.Builder(c, CH)
             .setSmallIcon(R.drawable.ic_stat)
-            .setContentTitle("Календарь с голосом работает")
+            .setContentTitle(if (Prefs.enabled(c)) "Я на связи" else "Озвучка выключена")
             .setContentText(text)
             .setOngoing(true)
             .setShowWhen(false)

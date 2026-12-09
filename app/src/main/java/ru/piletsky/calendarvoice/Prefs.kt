@@ -10,6 +10,30 @@ object Prefs {
     fun enabled(c: Context) = p(c).getBoolean("enabled", true)
     fun setEnabled(c: Context, v: Boolean) = p(c).edit().putBoolean("enabled", v).apply()
 
+    // --- Источники ---
+    fun allApps(c: Context) = p(c).getBoolean("all_apps", false)
+    fun setAllApps(c: Context, v: Boolean) = p(c).edit().putBoolean("all_apps", v).apply()
+    fun cats(c: Context): Set<String> = p(c).getStringSet("cats", setOf("calendar"))!!.toSet()
+    fun setCat(c: Context, id: String, on: Boolean) =
+        p(c).edit().putStringSet("cats", cats(c).let { if (on) it + id else it - id }).apply()
+    fun custom(c: Context): Set<String> = p(c).getStringSet("custom", emptySet())!!.toSet()
+    fun setCustom(c: Context, v: Set<String>) = p(c).edit().putStringSet("custom", v).apply()
+
+    // --- Обращение и содержание ---
+    fun name(c: Context) = p(c).getString("name", "")!!.trim()
+    fun setName(c: Context, v: String) = p(c).edit().putString("name", v).apply()
+    fun hideCodes(c: Context) = p(c).getBoolean("hide_codes", true)
+    fun setHideCodes(c: Context, v: Boolean) = p(c).edit().putBoolean("hide_codes", v).apply()
+    fun readText(c: Context) = p(c).getBoolean("read_text", true)
+    fun setReadText(c: Context, v: Boolean) = p(c).edit().putBoolean("read_text", v).apply()
+
+    /** Повтор напоминаний календаря, минут; 0 — выключено */
+    fun repeatMin(c: Context) = p(c).getInt("repeat_min", 0)
+    fun setRepeatMin(c: Context, v: Int) = p(c).edit().putInt("repeat_min", v).apply()
+
+    /** Добавить обращение в начало фразы */
+    fun withName(c: Context, phrase: String) = name(c).let { if (it.isEmpty()) phrase else "$it, $phrase" }
+
     const val OUT_AUTO = 0
     const val OUT_SPEAKER = 1
     const val OUT_HEADPHONES = 2
