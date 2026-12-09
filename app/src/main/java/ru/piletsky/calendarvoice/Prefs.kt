@@ -25,6 +25,10 @@ object Prefs {
     fun duck(c: Context) = p(c).getBoolean("duck", false)
     fun setDuck(c: Context, v: Boolean) = p(c).edit().putBoolean("duck", v).apply()
 
+    /** пакет синтезатора; null — системный по умолчанию */
+    fun engine(c: Context): String? = p(c).getString("engine", null)
+    fun setEngine(c: Context, v: String?) = p(c).edit().putString("engine", v).remove("voice").apply()
+
     fun voice(c: Context): String? = p(c).getString("voice", null)
     fun setVoice(c: Context, v: String) = p(c).edit().putString("voice", v).apply()
     fun rate(c: Context) = p(c).getFloat("rate", 1.0f)

@@ -25,8 +25,10 @@ class Speaker(private val ctx: Context) : TextToSpeech.OnInitListener {
 
     private val main = Handler(Looper.getMainLooper())
     private val am = ctx.getSystemService(AudioManager::class.java)
-    private val tts = TextToSpeech(ctx, this)
-    private var ready = false
+    private var engine: String? = Prefs.engine(ctx)
+    private var tts = make()
+    var ready = false
+        private set
     private var busy = false
     private val queue = ArrayDeque<String>()
     private var player: MediaPlayer? = null
@@ -52,7 +54,23 @@ class Speaker(private val ctx: Context) : TextToSpeech.OnInitListener {
         main.post { next() }
     }
 
-    fun say(text: String) = main.post { queue.addLast(text); next() }
+    private fun make() = engine?.let { TextToSpeech(ctx, this, it) } ?: TextToSpeech(ctx, this)
+
+    /** Если в настройках сменили синтезатор — перезапускаем движок */
+    fun checkEngine() {
+        val want = Prefs.engine(ctx)
+        if (want == engine) return
+        engine = want
+        ready = false
+        tts.shutdown()
+        tts = make()
+    }
+
+    /** Установленные синтезаторы речи (Google, Samsung, SherpaTTS, RHVoice…) */
+    fun engines(): List<TextToSpeech.EngineInfo> = tts.engines
+    fun currentEngine(): String? = engine ?: tts.defaultEngine
+
+    fun say(text: String) = main.post { checkEngine(); queue.addLast(text); next() }
 
     private fun next() {
         if (!ready || busy || queue.isEmpty()) return

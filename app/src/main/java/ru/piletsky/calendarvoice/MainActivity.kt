@@ -26,6 +26,7 @@ class MainActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var speaker: Speaker
     private lateinit var voiceBtn: Button
+    private lateinit var engineBtn: Button
     private val pad by lazy { (16 * resources.displayMetrics.density).toInt() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -50,6 +51,8 @@ class MainActivity : Activity() {
 
         // --- Голос ---
         root.addView(header("Голос"))
+        engineBtn = button("Синтезатор") { pickEngine() }
+        root.addView(engineBtn)
         voiceBtn = button("Выбрать голос") { pickVoice() }
         root.addView(voiceBtn)
         val rateLabel = TextView(this)
@@ -127,7 +130,8 @@ class MainActivity : Activity() {
 
         root.addView(TextView(this).apply {
             setPadding(0, pad, 0, 0)
-            text = "Молчит на беззвучном, вибро и в «Не беспокоить».\n" +
+            text = "Хорошие синтезаторы: SherpaTTS (голос Руслан) и RHVoice — бесплатно в F-Droid.\n" +
+                "Молчит на беззвучном, вибро и в «Не беспокоить».\n" +
                 "Озвучивает Google Календарь и Samsung Календарь.\n\n(c) Павел Пилецкий"
         })
 
@@ -139,6 +143,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         status.text = if (granted()) "✅ Доступ к уведомлениям есть" else "⚠️ Нет доступа к уведомлениям"
+        showEngine()
         voiceBtn.text = "Голос: " + (Prefs.voice(this)?.let { shortName(it) } ?: "по умолчанию")
         changed()
     }
@@ -151,11 +156,38 @@ class MainActivity : Activity() {
 
     private fun test() { speaker.say("Календарь. Планёрка в десять. Кабинет пять, возьми отчёт по связи.") }
 
+    private fun showEngine() {
+        val pkg = speaker.currentEngine()
+        val label = speaker.engines().firstOrNull { it.name == pkg }?.label ?: pkg ?: "системный"
+        engineBtn.text = "Синтезатор: " + label + if (Prefs.engine(this) == null) " (системный)" else ""
+    }
+
+    private fun pickEngine() {
+        val list = speaker.engines()
+        if (list.isEmpty()) { toast("Синтезатор ещё загружается, попробуй через секунду"); return }
+        val labels = (listOf("Системный по умолчанию") + list.map { it.label }).toTypedArray()
+        val cur = Prefs.engine(this)?.let { e -> list.indexOfFirst { it.name == e } + 1 } ?: 0
+        AlertDialog.Builder(this)
+            .setTitle("Синтезатор речи")
+            .setSingleChoiceItems(labels, cur) { d, i ->
+                Prefs.setEngine(this, if (i == 0) null else list[i - 1].name)
+                speaker.checkEngine()
+                d.dismiss()
+                voiceBtn.text = "Голос: по умолчанию"
+                engineBtn.postDelayed({ showEngine(); test() }, 1500)
+            }
+            .setNegativeButton("Отмена", null)
+            .show()
+    }
+
+    private fun toast(t: String) = android.widget.Toast.makeText(this, t, android.widget.Toast.LENGTH_LONG).show()
+
     private fun pickVoice() {
+        if (!speaker.ready) { toast("Синтезатор ещё загружается, попробуй через секунду"); return }
         val voices = speaker.ruVoices()
         if (voices.isEmpty()) {
             AlertDialog.Builder(this)
-                .setMessage("Русских голосов не найдено. Нажми «Скачать ещё голоса» и установи русский язык.")
+                .setMessage("У этого синтезатора нет русских голосов. Выбери другой синтезатор или нажми «Скачать ещё голоса».")
                 .setPositiveButton("ОК", null).show()
             return
         }
