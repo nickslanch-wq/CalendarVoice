@@ -1,5 +1,9 @@
 name: Build APK
-on: [push, workflow_dispatch]
+on:
+  push:
+    branches: [main]
+    paths-ignore: [".github/workflows/screens.yml", "tools/**"]
+  workflow_dispatch:
 permissions:
   contents: write
 jobs:
