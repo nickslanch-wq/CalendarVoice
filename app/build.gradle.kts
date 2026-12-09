@@ -9,8 +9,22 @@ android {
         applicationId = "ru.piletsky.calendarvoice"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.1"
+        versionCode = 3
+        versionName = "1.2"
+    }
+    signingConfigs {
+        create("release") {
+            storeFile = file(System.getenv("KS_FILE") ?: "release.jks")
+            storePassword = System.getenv("KS_PASS")
+            keyAlias = "calendarvoice"
+            keyPassword = System.getenv("KS_PASS")
+        }
+    }
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("release")
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

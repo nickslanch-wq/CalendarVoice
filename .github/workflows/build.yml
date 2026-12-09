@@ -11,12 +11,25 @@ jobs:
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: "8.9" }
-      - run: gradle assembleDebug
-      - run: cp app/build/outputs/apk/debug/app-debug.apk CalendarWithVoice.apk
+      - name: Сборка (постоянная подпись, если есть секреты)
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.KS_PASS }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            KS_FILE="$RUNNER_TEMP/release.jks" gradle assembleRelease
+            cp app/build/outputs/apk/release/app-release.apk CalendarWithVoice.apk
+            echo "SIGN=постоянная подпись" >> $GITHUB_ENV
+          else
+            gradle assembleDebug
+            cp app/build/outputs/apk/debug/app-debug.apk CalendarWithVoice.apk
+            echo "SIGN=тестовая подпись" >> $GITHUB_ENV
+          fi
       - uses: actions/upload-artifact@v4
         with: { name: CalendarWithVoice-apk, path: CalendarWithVoice.apk }
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.1.${{ github.run_number }}
-          name: Календарь с голосом v1.1.${{ github.run_number }}
+          tag_name: v1.2.${{ github.run_number }}
+          name: Календарь с голосом v1.2.${{ github.run_number }} (${{ env.SIGN }})
           files: CalendarWithVoice.apk
