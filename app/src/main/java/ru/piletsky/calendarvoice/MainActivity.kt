@@ -299,6 +299,9 @@ class MainActivity : Activity() {
             })
         }
 
+        content.addView(secondary("Политика конфиденциальности") {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/nickslanch-wq/CalendarVoice/blob/main/PRIVACY.md")))
+        })
         content.addView(sub("Переписка никуда не отправляется. Сетевой синтезатор может передавать текст в интернет — " +
             "для полной приватности выберите офлайн-голос.\n\n(c) Павел Пилецкий"))
     }
