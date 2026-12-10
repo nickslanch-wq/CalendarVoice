@@ -1,4 +1,4 @@
-// Календарь с голосом (c) Павел Пилецкий
+// Не забыть (c) Павел Пилецкий
 @file:Suppress("DEPRECATION")
 
 package ru.piletsky.calendarvoice
@@ -12,6 +12,7 @@ import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.media.AudioManager
 import android.net.Uri
@@ -21,6 +22,7 @@ import android.provider.Settings
 import android.speech.tts.Voice
 import android.text.Editable
 import android.text.InputType
+import android.text.TextUtils
 import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
@@ -35,25 +37,32 @@ import android.widget.SeekBar
 import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
+import java.text.SimpleDateFormat
 import java.util.Calendar
+import java.util.Date
+import java.util.Locale
 
 class MainActivity : Activity() {
 
-    // Палитра из концепции
-    private val BG = Color.parseColor("#F5F5EF")
-    private val SURFACE = Color.WHITE
-    private val ACCENT = Color.parseColor("#23392F")
-    private val ACTIVE = Color.parseColor("#B9D8A4")
-    private val TEXT = Color.parseColor("#202420")
-    private val MUTED = Color.parseColor("#5C635C")
-    private val WARN = Color.parseColor("#F3E1C7")
+    // Палитра под иконку: ночной индиго, лавандовое свечение, лаймовый акцент
+    private val BG = Color.parseColor("#0E0F2E")
+    private val SURFACE = Color.parseColor("#1A1B47")
+    private val SURFACE2 = Color.parseColor("#262862")
+    private val LIME = Color.parseColor("#E8F54A")
+    private val ON_LIME = Color.parseColor("#14152E")
+    private val LAVENDER = Color.parseColor("#C9BDFF")
+    private val PURPLE = Color.parseColor("#7B5CF0")
+    private val TEXT = Color.parseColor("#F2F2FA")
+    private val MUTED = Color.parseColor("#A3A4C9")
+    private val WARN = Color.parseColor("#3D2F52")
 
     private lateinit var speaker: Speaker
     private lateinit var content: LinearLayout
     private lateinit var tabBar: LinearLayout
     private lateinit var scroll: ScrollView
     private var tab = 0
-    private val TABS = listOf("Главная", "Приложения", "Настройки")
+    private val TABS = listOf("Главная", "История", "Приложения", "Настройки")
+    private val timeFmt = SimpleDateFormat("HH:mm", Locale("ru"))
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
@@ -61,7 +70,6 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         window.statusBarColor = BG
         window.navigationBarColor = SURFACE
-        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
         speaker = Speaker(this)
         tab = savedInstanceState?.getInt("tab") ?: 0
         // Демо-настройки для скриншотов: только в отладочной сборке
@@ -70,20 +78,30 @@ class MainActivity : Activity() {
             Prefs.setName(this, "Николай")
             listOf("calendar", "sms", "mail").forEach { Prefs.setCat(this, it, true) }
             Prefs.setRepeatMin(this, 5)
+            if (History.all().isEmpty()) {
+                val now = System.currentTimeMillis()
+                fun h(m: Int, pkg: String, l: String, t: String, x: String, ok: Boolean, st: String) =
+                    History.add(History.Item(now - m * 60_000L, pkg, l, "demo", t, x, ok, st))
+                h(95, "com.google.android.gm", "Почта", "Отчёт по связи", "Пришлите, пожалуйста, до пятницы", true, "озвучено")
+                h(62, "com.google.android.apps.messaging", "СМС", "900", "пришёл код подтверждения, цифры не зачитываю", true, "озвучено")
+                h(40, "com.whatsapp", "WhatsApp", "Поиск новых сообщений", "", false, "скрыто фильтром")
+                h(18, "com.google.android.calendar", "Календарь", "Планёрка", "10:00 – 10:30, кабинет 5", true, "озвучено")
+                h(3, "com.google.android.calendar", "Календарь", "Пробежка с клубом", "18:30, набережная", false, "тихие часы")
+                Prefs.addMute(this, Prefs.Mute("ch", "com.whatsapp", "demo", "WhatsApp: такие, как «Поиск новых сообщений»"))
+            }
         }
 
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(BG) }
         content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(16), dp(16), dp(24))
+            setPadding(dp(16), dp(20), dp(16), dp(24))
         }
         scroll = ScrollView(this).apply { addView(content); isFillViewport = true }
-        root.addView(scroll,
-            LinearLayout.LayoutParams(-1, 0, 1f))
+        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         tabBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             setBackgroundColor(SURFACE)
-            setPadding(dp(8), dp(8), dp(8), dp(8))
+            setPadding(dp(6), dp(8), dp(6), dp(8))
         }
         root.addView(tabBar, LinearLayout.LayoutParams(-1, -2))
         setContentView(root)
@@ -93,21 +111,27 @@ class MainActivity : Activity() {
 
     override fun onSaveInstanceState(out: Bundle) { super.onSaveInstanceState(out); out.putInt("tab", tab) }
 
-    override fun onResume() { super.onResume(); render() }
+    override fun onResume() {
+        super.onResume()
+        History.onChange = { if (tab == 1) render() }
+        render()
+    }
+
+    override fun onPause() { History.onChange = null; super.onPause() }
 
     private fun render() {
         content.removeAllViews()
-        when (tab) { 0 -> buildMain(); 1 -> buildApps(); else -> buildSettings() }
+        when (tab) { 0 -> buildMain(); 1 -> buildHistory(); 2 -> buildApps(); else -> buildSettings() }
         tabBar.removeAllViews()
         TABS.forEachIndexed { i, t ->
             tabBar.addView(TextView(this).apply {
-                text = t; textSize = 15f; gravity = Gravity.CENTER
-                setTextColor(ACCENT)
+                text = t; textSize = 13.5f; gravity = Gravity.CENTER; maxLines = 1
+                setTextColor(if (i == tab) ON_LIME else MUTED)
                 typeface = if (i == tab) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
                 minHeight = dp(48)
-                if (i == tab) background = round(ACTIVE, 24)
+                if (i == tab) background = round(LIME, 24)
                 setOnClickListener { tab = i; render(); scroll.scrollTo(0, 0) }
-            }, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(4), 0, dp(4), 0) })
+            }, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(3), 0, dp(3), 0) })
         }
         if (granted()) StatusNotif.update(this)
     }
@@ -117,9 +141,12 @@ class MainActivity : Activity() {
         content.addView(h1("Не забыть"))
 
         val st = status()
-        card(if (st.ok) ACTIVE else WARN) {
-            addView(TextView(context).apply { text = st.title; textSize = 26f; setTextColor(ACCENT); typeface = Typeface.DEFAULT_BOLD })
-            addView(sub(st.reason))
+        card(if (st.ok) glow() else round(WARN, 24)) {
+            addView(TextView(context).apply {
+                text = st.title; textSize = 28f; setTextColor(if (st.ok) Color.WHITE else LAVENDER)
+                typeface = Typeface.DEFAULT_BOLD
+            })
+            addView(sub(st.reason).apply { setTextColor(Color.parseColor("#E4DEFF")) })
             st.action?.let { (label, run) -> addView(primary(label, run)) }
         }
 
@@ -133,7 +160,15 @@ class MainActivity : Activity() {
         card {
             addView(h2(when { n < 0 -> "Все приложения"; n == 0 -> "Источники не выбраны"; else -> "${plural(n)} активны" }))
             if (n > 0) addView(sub(list))
-            addView(secondary("Выбрать приложения") { tab = 1; render() })
+            addView(secondary("Выбрать приложения") { tab = 2; render() })
+        }
+
+        val last = History.all().firstOrNull()
+        card {
+            addView(h2("Последнее уведомление"))
+            addView(sub(last?.let { "${timeFmt.format(Date(it.time))} · ${it.label} · ${it.status}\n${it.title}" }
+                ?: "Пока ничего не приходило"))
+            addView(secondary("Открыть историю") { tab = 1; render() })
         }
 
         card {
@@ -153,9 +188,9 @@ class MainActivity : Activity() {
             "Дать доступ" to { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) })
         if (!Prefs.enabled(this)) return St(false, "Озвучка выключена", "Включите переключатель ниже.", null)
         if (Sources.summary(this).first == 0) return St(false, "Нечего слушать", "Не выбрано ни одного источника.",
-            "Выбрать приложения" to { tab = 1; render() })
+            "Выбрать приложения" to { tab = 2; render() })
         if (speaker.ready && speaker.engines().isEmpty()) return St(false, "Нет синтезатора речи",
-            "Установите синтезатор (Google, RHVoice, SherpaTTS).", "Открыть настройки речи" to { openTts() })
+            "Установите синтезатор речи — например, RuVoice TTS.", "Установить RuVoice из RuStore" to { openRuVoice() })
         val am = getSystemService(AudioManager::class.java)
         if (am.ringerMode != AudioManager.RINGER_MODE_NORMAL) return St(false, "Телефон на беззвучном",
             "В беззвучном и вибро режиме я молчу.", null)
@@ -169,13 +204,110 @@ class MainActivity : Activity() {
         return St(true, "Я на связи", "Озвучивание включено.", null)
     }
 
+    // ================= ИСТОРИЯ =================
+    private fun buildHistory() {
+        content.addView(h1("История"))
+        content.addView(sub("Нажмите на уведомление, чтобы отключить именно такие — не всё приложение. " +
+            "История хранится только в памяти телефона и стирается при перезапуске."))
+
+        val items = History.all()
+        if (items.isEmpty()) {
+            card { addView(sub("Пока пусто. Как только придёт уведомление, оно появится здесь.")) }
+        } else {
+            items.forEach { item -> historyRow(item) }
+            content.addView(secondary("Очистить историю") { History.clear() })
+        }
+
+        val mutes = Prefs.mutes(this)
+        content.addView(h2("Фильтры (${mutes.size})").apply { setPadding(dp(4), dp(20), 0, dp(8)) })
+        if (mutes.isEmpty()) {
+            card { addView(sub("Фильтров нет. Добавьте из истории — нажмите на лишнее уведомление.")) }
+        } else card {
+            mutes.forEach { m ->
+                addView(LinearLayout(context).apply {
+                    orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                    setPadding(0, dp(4), 0, dp(4))
+                    addView(TextView(context).apply { text = m.desc; textSize = 15f; setTextColor(TEXT) },
+                        LinearLayout.LayoutParams(0, -2, 1f))
+                    addView(TextView(context).apply {
+                        text = "Убрать"; textSize = 14f; setTextColor(LIME); typeface = Typeface.DEFAULT_BOLD
+                        setPadding(dp(12), dp(12), dp(4), dp(12))
+                        setOnClickListener { Prefs.removeMute(this@MainActivity, m); render() }
+                    })
+                })
+            }
+        }
+    }
+
+    private fun historyRow(it: History.Item) {
+        content.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = round(SURFACE, 18)
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            addView(LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                addView(TextView(context).apply {
+                    text = "${it.label} · ${timeFmt.format(Date(it.time))}"; textSize = 13f; setTextColor(MUTED)
+                }, LinearLayout.LayoutParams(0, -2, 1f))
+                addView(TextView(context).apply {
+                    text = it.status; textSize = 12f; typeface = Typeface.DEFAULT_BOLD
+                    setTextColor(if (it.spoken) ON_LIME else LAVENDER)
+                    background = round(if (it.spoken) LIME else SURFACE2, 12)
+                    setPadding(dp(10), dp(4), dp(10), dp(4))
+                })
+            })
+            if (it.title.isNotEmpty()) addView(TextView(context).apply {
+                text = it.title; textSize = 16f; setTextColor(TEXT); typeface = Typeface.DEFAULT_BOLD
+                maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setPadding(0, dp(6), 0, 0)
+            })
+            if (it.text.isNotEmpty()) addView(TextView(context).apply {
+                text = it.text; textSize = 14f; setTextColor(MUTED); maxLines = 2; ellipsize = TextUtils.TruncateAt.END
+            })
+            setOnClickListener { _ -> historyActions(it) }
+        }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+    }
+
+    private fun historyActions(i: History.Item) {
+        val actions = mutableListOf<Pair<String, () -> Unit>>()
+        if (i.channel.isNotEmpty()) actions += "Не озвучивать такие уведомления ${i.label}" to {
+            Prefs.addMute(this, Prefs.Mute("ch", i.pkg, i.channel,
+                "${i.label}: такие, как «${i.title.ifEmpty { i.text }.take(40)}»"))
+        }
+        if (i.title.isNotEmpty()) actions += "Не озвучивать с заголовком «${i.title.take(30)}»" to {
+            Prefs.addMute(this, Prefs.Mute("ti", i.pkg, i.title, "${i.label}: заголовок «${i.title.take(40)}»"))
+        }
+        if (Sources.isEnabled(this, i.pkg)) actions += "Не озвучивать ${i.label} совсем" to { muteApp(i) }
+        else actions += "Озвучивать ${i.label}" to {
+            Prefs.mutes(this).filter { it.pkg == i.pkg && it.kind == "ap" }.forEach { Prefs.removeMute(this, it) }
+            Sources.catOf(this, i.pkg)?.let { Prefs.setCat(this, it.id, true) }
+                ?: Prefs.setCustom(this, Prefs.custom(this) + i.pkg)
+        }
+        actions += "Прочитать вслух" to {
+            speaker.say(Prefs.withName(this, listOf(i.label, i.title, i.text).filter { it.isNotEmpty() }.joinToString(". ")))
+        }
+        AlertDialog.Builder(this)
+            .setTitle(i.title.ifEmpty { i.label })
+            .setItems(actions.map { it.first }.toTypedArray()) { _, w -> actions[w].second(); render() }
+            .setNegativeButton("Отмена", null).show()
+    }
+
+    private fun muteApp(i: History.Item) {
+        val cat = Sources.catOf(this, i.pkg)
+        when {
+            Prefs.allApps(this) -> Prefs.addMute(this, Prefs.Mute("ap", i.pkg, "", "${i.label}: всё приложение"))
+            i.pkg in Prefs.custom(this) -> Prefs.setCustom(this, Prefs.custom(this) - i.pkg)
+            cat != null -> Prefs.setCat(this, cat.id, false)
+        }
+    }
+
     // ================= ПРИЛОЖЕНИЯ =================
     private fun buildApps() {
-        content.addView(h1("Выберите, что озвучивать"))
+        content.addView(h1("Что озвучивать"))
 
         val all = Prefs.allApps(this)
         card {
-            addView(switchRow("Все уведомления", "Любые приложения, кроме фоновых (музыка, загрузки)", all) {
+            addView(switchRow("Все уведомления", "Любые приложения, кроме фоновых (музыка, загрузки). " +
+                "Лишнее отключайте точечно во вкладке «История».", all) {
                 Prefs.setAllApps(this@MainActivity, it); render()
             })
         }
@@ -233,7 +365,8 @@ class MainActivity : Activity() {
             addView(EditText(context).apply {
                 setText(Prefs.name(this@MainActivity))
                 hint = "Например: Павел"
-                textSize = 18f
+                textSize = 18f; setTextColor(TEXT); setHintTextColor(MUTED)
+                backgroundTintList = ColorStateList.valueOf(LAVENDER)
                 inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS
                 addTextChangedListener(object : TextWatcher {
                     override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
@@ -252,7 +385,8 @@ class MainActivity : Activity() {
             addView(SeekBar(context).apply {
                 max = 15
                 progress = ((Prefs.rate(this@MainActivity) - 0.5f) * 10).toInt()
-                progressTintList = ColorStateList.valueOf(ACCENT); thumbTintList = ColorStateList.valueOf(ACCENT)
+                progressTintList = ColorStateList.valueOf(LIME); thumbTintList = ColorStateList.valueOf(LIME)
+                progressBackgroundTintList = ColorStateList.valueOf(SURFACE2)
                 setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                     override fun onProgressChanged(s: SeekBar, p: Int, u: Boolean) { Prefs.setRate(this@MainActivity, 0.5f + p / 10f) }
                     override fun onStartTrackingTouch(s: SeekBar) {}
@@ -260,7 +394,14 @@ class MainActivity : Activity() {
                 })
             })
             addView(primary("Проверить голос") { test() })
-            addView(secondary("Скачать ещё голоса") { openTts() })
+        }
+
+        card(glow()) {
+            addView(h2("Живой русский голос").apply { setTextColor(Color.WHITE) })
+            addView(sub("RuVoice TTS — бесплатный нейросетевой синтезатор, работает без интернета. " +
+                "Установите, затем выберите его в «Синтезатор».").apply { setTextColor(Color.parseColor("#E4DEFF")) })
+            addView(primary("Установить RuVoice из RuStore") { openRuVoice() })
+            addView(secondary("Другие голоса в настройках Android") { openTts() })
         }
 
         card {
@@ -312,7 +453,7 @@ class MainActivity : Activity() {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/nickslanch-wq/CalendarVoice/blob/main/PRIVACY.md")))
         })
         content.addView(sub("Переписка никуда не отправляется. Сетевой синтезатор может передавать текст в интернет — " +
-            "для полной приватности выберите офлайн-голос.\n\n(c) Павел Пилецкий"))
+            "для полной приватности выберите офлайн-голос.\n\n(c) Павел Пилецкий").apply { setPadding(dp(4), dp(12), dp(4), 0) })
     }
 
     // ================= ГОЛОС =================
@@ -321,6 +462,15 @@ class MainActivity : Activity() {
     private fun openTts() {
         try { startActivity(Intent("com.android.settings.TTS_SETTINGS")) }
         catch (e: Exception) { startActivity(Intent(Settings.ACTION_SETTINGS)) }
+    }
+
+    /** RuVoice TTS: сначала приложение RuStore, если его нет — страница в браузере */
+    private fun openRuVoice() {
+        val pkg = "ru.kost.ruvoice"
+        try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("rustore://apps.rustore.ru/app/$pkg"))) }
+        catch (e: Exception) {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.rustore.ru/catalog/app/$pkg")))
+        }
     }
 
     private fun engineLabel(): String {
@@ -351,8 +501,9 @@ class MainActivity : Activity() {
         val voices = speaker.ruVoices()
         if (voices.isEmpty()) {
             AlertDialog.Builder(this)
-                .setMessage("У этого синтезатора нет русских голосов. Выберите другой синтезатор или скачайте голоса.")
-                .setPositiveButton("ОК", null).show()
+                .setMessage("У этого синтезатора нет русских голосов. Установите RuVoice TTS или выберите другой синтезатор.")
+                .setPositiveButton("Установить RuVoice") { _, _ -> openRuVoice() }
+                .setNegativeButton("Закрыть", null).show()
             return
         }
         val labels = voices.mapIndexed { i, v -> "Голос ${i + 1} — ${describe(v)}" }.toTypedArray()
@@ -385,19 +536,25 @@ class MainActivity : Activity() {
         else -> "источников"
     }
 
-    private fun round(color: Int, r: Int) = GradientDrawable().apply { setColor(color); cornerRadius = dp(r).toFloat() }
+    private fun round(color: Int, r: Int): Drawable =
+        GradientDrawable().apply { setColor(color); cornerRadius = dp(r).toFloat() }
 
-    private fun card(color: Int = SURFACE, fill: LinearLayout.() -> Unit) {
+    /** Карточка-свечение, как фон иконки: фиолет → индиго */
+    private fun glow(): Drawable = GradientDrawable(GradientDrawable.Orientation.TR_BL,
+        intArrayOf(Color.parseColor("#8E6BF5"), Color.parseColor("#3B3393"), Color.parseColor("#1D2160"))
+    ).apply { cornerRadius = dp(24).toFloat() }
+
+    private fun card(bg: Drawable = round(SURFACE, 22), fill: LinearLayout.() -> Unit) {
         content.addView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = round(color, 20)
+            background = bg
             setPadding(dp(16), dp(14), dp(16), dp(14))
             fill()
         }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
     }
 
     private fun h1(t: String) = TextView(this).apply {
-        text = t; textSize = 24f; setTextColor(ACCENT); typeface = Typeface.DEFAULT_BOLD
+        text = t; textSize = 28f; setTextColor(TEXT); typeface = Typeface.DEFAULT_BOLD
         setPadding(dp(4), dp(4), dp(4), dp(14))
     }
 
@@ -411,15 +568,15 @@ class MainActivity : Activity() {
     }
 
     private fun primary(t: String, onClick: () -> Unit) = Button(this).apply {
-        text = t; isAllCaps = false; textSize = 16f; setTextColor(Color.WHITE)
-        background = round(ACCENT, 16); minHeight = dp(52); stateListAnimator = null
+        text = t; isAllCaps = false; textSize = 16f; setTextColor(ON_LIME); typeface = Typeface.DEFAULT_BOLD
+        background = round(LIME, 18); minHeight = dp(52); stateListAnimator = null
         setOnClickListener { onClick() }
         layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) }
     }
 
     private fun secondary(t: String, onClick: () -> Unit) = Button(this).apply {
-        text = t; isAllCaps = false; textSize = 16f; setTextColor(ACCENT)
-        background = round(Color.parseColor("#E9F1E1"), 16); minHeight = dp(48); stateListAnimator = null
+        text = t; isAllCaps = false; textSize = 16f; setTextColor(LAVENDER)
+        background = round(SURFACE2, 18); minHeight = dp(48); stateListAnimator = null
         setOnClickListener { onClick() }
         layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) }
     }
@@ -432,9 +589,9 @@ class MainActivity : Activity() {
                 text = title; textSize = 17f; setTextColor(TEXT); isChecked = checked; isEnabled = enabled
                 minHeight = dp(48)
                 thumbTintList = ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
-                    intArrayOf(ACCENT, Color.parseColor("#BDBDB5")))
+                    intArrayOf(LIME, Color.parseColor("#8A8BB3")))
                 trackTintList = ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
-                    intArrayOf(ACTIVE, Color.parseColor("#DEDED6")))
+                    intArrayOf(PURPLE, Color.parseColor("#3A3B6B")))
                 setOnCheckedChangeListener { _, v -> onChange(v) }
             }
             addView(sw, ViewGroup.LayoutParams(-1, -2))
@@ -446,7 +603,7 @@ class MainActivity : Activity() {
             items.forEach { (id, label) ->
                 addView(RadioButton(this@MainActivity).apply {
                     this.id = View.generateViewId(); text = label; tag = id; textSize = 16f; setTextColor(TEXT)
-                    minHeight = dp(48); buttonTintList = ColorStateList.valueOf(ACCENT)
+                    minHeight = dp(48); buttonTintList = ColorStateList.valueOf(LIME)
                     isChecked = id == selected
                 })
             }

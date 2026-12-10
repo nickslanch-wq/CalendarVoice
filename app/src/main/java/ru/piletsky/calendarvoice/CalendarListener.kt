@@ -1,4 +1,4 @@
-// Календарь с голосом (c) Павел Пилецкий
+// Не забыть (c) Павел Пилецкий
 package ru.piletsky.calendarvoice
 
 import android.app.Notification
@@ -32,7 +32,7 @@ class CalendarListener : NotificationListenerService() {
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         val pkg = sbn.packageName
-        if (!Prefs.enabled(this) || !Sources.isEnabled(this, pkg)) return
+        if (pkg == packageName) return
         val n = sbn.notification
         if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return // сводка «3 сообщения»
 
@@ -50,9 +50,18 @@ class CalendarListener : NotificationListenerService() {
         spoken[sbn.key] = sig
         if (spoken.size > 200) spoken.remove(spoken.keys.first())
 
-        if (isSilenced()) return
-
+        val channel = n.channelId ?: ""
         val label = cat?.title ?: Sources.label(this, pkg) ?: "Уведомление"
+        val reason = when {
+            !Prefs.enabled(this) -> "озвучка выключена"
+            !Sources.isEnabled(this, pkg) -> "источник выключен"
+            Prefs.isMuted(this, pkg, channel, title) -> "скрыто фильтром"
+            else -> silenceReason()
+        }
+        History.add(History.Item(System.currentTimeMillis(), pkg, label, channel, title, body,
+            reason == null, reason ?: "озвучено"))
+        if (reason != null) return
+
         val phrase = Prefs.withName(this, buildPhrase(label, cat?.id, title, body))
         speaker.say(phrase)
 
@@ -104,20 +113,21 @@ class CalendarListener : NotificationListenerService() {
         if (min <= 0 || n > 3) return
         val r = Runnable {
             repeats.remove(key)
-            if (Prefs.enabled(this) && !isSilenced()) speaker.say("Повторяю. $phrase")
+            if (Prefs.enabled(this) && silenceReason() == null) speaker.say("Повторяю. $phrase")
             scheduleRepeat(key, phrase, n + 1)
         }
         repeats[key] = r
         main.postDelayed(r, min * 60_000L)
     }
 
-    /** Молчим: беззвучный / вибро / «Не беспокоить» / тихие часы */
-    private fun isSilenced(): Boolean {
+    /** Почему молчим (беззвучный / вибро / «Не беспокоить» / тихие часы) или null */
+    private fun silenceReason(): String? {
         val am = getSystemService(AudioManager::class.java)
-        if (am.ringerMode != AudioManager.RINGER_MODE_NORMAL) return true
+        if (am.ringerMode != AudioManager.RINGER_MODE_NORMAL) return "беззвучный режим"
         val nm = getSystemService(NotificationManager::class.java)
-        if (nm.currentInterruptionFilter > NotificationManager.INTERRUPTION_FILTER_ALL) return true
-        return Prefs.inQuietHours(this, Calendar.getInstance())
+        if (nm.currentInterruptionFilter > NotificationManager.INTERRUPTION_FILTER_ALL) return "«Не беспокоить»"
+        if (Prefs.inQuietHours(this, Calendar.getInstance())) return "тихие часы"
+        return null
     }
 
     override fun onDestroy() {

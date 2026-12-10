@@ -35,9 +35,9 @@ PY
 shot() { sleep 2; adb exec-out screencap -p > $OUT/$1.png; }
 adb shell am start -n $P/.MainActivity; sleep 6
 shot 01-main
-tap_text "Приложения"; shot 02-apps
-adb shell input swipe 540 1800 540 700 400; sleep 1; shot 03-apps-more
+tap_text "История"; shot 02-history
+tap_text "Приложения"; shot 03-apps
 tap_text "Настройки"; shot 04-settings
-adb shell input swipe 540 1900 540 600 400; sleep 1; shot 05-settings-voice
-adb shell input swipe 540 1900 540 400 400; sleep 1; shot 06-settings-sound
+adb shell input swipe 540 1900 540 700 400; sleep 1; shot 05-settings-voice
+adb shell input swipe 540 1900 540 500 400; sleep 1; shot 06-settings-sound
 ls -la $OUT

@@ -19,6 +19,29 @@ object Prefs {
     fun custom(c: Context): Set<String> = p(c).getStringSet("custom", emptySet())!!.toSet()
     fun setCustom(c: Context, v: Set<String>) = p(c).edit().putStringSet("custom", v).apply()
 
+    // --- Фильтры (точечное отключение) ---
+    // Запись: вид \u001F пакет \u001F значение \u001F описание для экрана
+    // вид: ch — тип уведомлений (канал), ti — заголовок, ap — приложение целиком
+    private const val SEP = "\u001F"
+    data class Mute(val kind: String, val pkg: String, val value: String, val desc: String) {
+        fun raw() = listOf(kind, pkg, value, desc).joinToString(SEP)
+    }
+    fun mutes(c: Context): List<Mute> = p(c).getStringSet("mutes", emptySet())!!
+        .mapNotNull { r -> r.split(SEP).takeIf { it.size == 4 }?.let { Mute(it[0], it[1], it[2], it[3]) } }
+        .sortedBy { it.desc.lowercase() }
+    fun addMute(c: Context, m: Mute) =
+        p(c).edit().putStringSet("mutes", p(c).getStringSet("mutes", emptySet())!! + m.raw()).apply()
+    fun removeMute(c: Context, m: Mute) =
+        p(c).edit().putStringSet("mutes", p(c).getStringSet("mutes", emptySet())!! - m.raw()).apply()
+    fun isMuted(c: Context, pkg: String, channel: String, title: String): Boolean = mutes(c).any {
+        it.pkg == pkg && when (it.kind) {
+            "ap" -> true
+            "ch" -> it.value == channel
+            "ti" -> it.value.equals(title, ignoreCase = true)
+            else -> false
+        }
+    }
+
     // --- Обращение и содержание ---
     fun name(c: Context) = p(c).getString("name", "")!!.trim()
     fun setName(c: Context, v: String) = p(c).edit().putString("name", v).apply()
