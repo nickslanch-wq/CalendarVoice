@@ -78,7 +78,7 @@ class MainActivity : Activity() {
             Prefs.setName(this, "Николай")
             listOf("calendar", "sms", "mail").forEach { Prefs.setCat(this, it, true) }
             Prefs.setRepeatMin(this, 5)
-            if (History.all().isEmpty()) {
+            if (History.all().none { it.channel == "demo" }) {
                 val now = System.currentTimeMillis()
                 fun h(m: Int, pkg: String, l: String, t: String, x: String, ok: Boolean, st: String) =
                     History.add(History.Item(now - m * 60_000L, pkg, l, "demo", t, x, ok, st))

@@ -33,7 +33,10 @@ PY
   echo "tap $1 -> $XY"; [ -n "$XY" ] && adb shell input tap $XY; sleep 2
 }
 shot() { sleep 2; adb exec-out screencap -p > $OUT/$1.png; }
-adb shell am start -n $P/.MainActivity; sleep 6
+adb root; sleep 4; adb wait-for-device
+adb shell cmd alarm set-timezone Asia/Yakutsk || adb shell setprop persist.sys.timezone Asia/Yakutsk
+adb shell date
+adb shell am start -n $P/.MainActivity --ez demo true; sleep 6
 shot 01-main
 tap_text "История"; shot 02-history
 tap_text "Приложения"; shot 03-apps
