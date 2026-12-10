@@ -18,7 +18,8 @@ object Pro {
     /** Free: календарь + столько источников на выбор */
     const val FREE_EXTRA = 2
     /** Куда ведёт «Купить PRO». Замените на страницу оплаты, когда она будет готова. */
-    const val BUY_URL = "https://github.com/nickslanch-wq/CalendarVoice/blob/main/PRO.md"
+    const val BUY_URL = "https://yoomoney.ru/fundraise/1M2U6882MDG.261210"
+    const val SUPPORT_EMAIL = "nick.slanch@gmail.com"
 
     private const val PUB =
         "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAESOGqUmKgfMy9jr7cMSZI5pSR+JLn2mJ+zeRu750tW5Dys++pZQMSUoqzkl6/R/OeZK2nKS+ghu02YFXLmsyUJQ=="
