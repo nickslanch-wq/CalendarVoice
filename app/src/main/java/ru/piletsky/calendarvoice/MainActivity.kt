@@ -150,6 +150,8 @@ class MainActivity : Activity() {
             st.action?.let { (label, run) -> addView(primary(label, run)) }
         }
 
+        proCard()
+
         card {
             addView(switchRow("Озвучивание включено", null, Prefs.enabled(this@MainActivity)) {
                 Prefs.setEnabled(this@MainActivity, it); render()
@@ -269,12 +271,14 @@ class MainActivity : Activity() {
 
     private fun historyActions(i: History.Item) {
         val actions = mutableListOf<Pair<String, () -> Unit>>()
-        if (i.channel.isNotEmpty()) actions += "Не озвучивать такие уведомления ${i.label}" to {
-            Prefs.addMute(this, Prefs.Mute("ch", i.pkg, i.channel,
+        val lock = if (Pro.active(this)) "" else " · PRO"
+        if (i.channel.isNotEmpty()) actions += "Не озвучивать такие уведомления ${i.label}$lock" to {
+            if (!needPro("Точечные фильтры")) Prefs.addMute(this, Prefs.Mute("ch", i.pkg, i.channel,
                 "${i.label}: такие, как «${i.title.ifEmpty { i.text }.take(40)}»"))
         }
-        if (i.title.isNotEmpty()) actions += "Не озвучивать с заголовком «${i.title.take(30)}»" to {
-            Prefs.addMute(this, Prefs.Mute("ti", i.pkg, i.title, "${i.label}: заголовок «${i.title.take(40)}»"))
+        if (i.title.isNotEmpty()) actions += "Не озвучивать с заголовком «${i.title.take(30)}»$lock" to {
+            if (!needPro("Точечные фильтры"))
+                Prefs.addMute(this, Prefs.Mute("ti", i.pkg, i.title, "${i.label}: заголовок «${i.title.take(40)}»"))
         }
         if (Sources.isEnabled(this, i.pkg)) actions += "Не озвучивать ${i.label} совсем" to { muteApp(i) }
         else actions += "Озвучивать ${i.label}" to {
@@ -304,11 +308,16 @@ class MainActivity : Activity() {
     private fun buildApps() {
         content.addView(h1("Что озвучивать"))
 
-        val all = Prefs.allApps(this)
+        val all = Prefs.allApps(this) && Pro.active(this)
+        if (!Pro.active(this)) card(round(WARN, 22)) {
+            addView(sub("Бесплатная версия: календарь и ещё ${Pro.FREE_EXTRA} источника на выбор. В PRO — без ограничений.")
+                .apply { setTextColor(LAVENDER) })
+            addView(primary("Получить PRO за ${Pro.PRICE}") { showPro() })
+        }
         card {
             addView(switchRow("Все уведомления", "Любые приложения, кроме фоновых (музыка, загрузки). " +
-                "Лишнее отключайте точечно во вкладке «История».", all) {
-                Prefs.setAllApps(this@MainActivity, it); render()
+                "Лишнее отключайте точечно во вкладке «История»." + if (Pro.active(this@MainActivity)) "" else " · PRO", all) {
+                if (it && needPro("Все уведомления")) render() else { Prefs.setAllApps(this@MainActivity, it); render() }
             })
         }
 
@@ -318,7 +327,10 @@ class MainActivity : Activity() {
                 val subText = if (found.isEmpty()) "не найдено на телефоне — добавьте в «Другие приложения»"
                               else found.joinToString(", ")
                 addView(switchRow(cat.title, subText, all || cat.id in Prefs.cats(this@MainActivity), enabled = !all) {
-                    Prefs.setCat(this@MainActivity, cat.id, it)
+                    if (it && cat.id != "calendar" && !Pro.active(this@MainActivity) &&
+                        Sources.extraCount(this@MainActivity) >= Pro.FREE_EXTRA) {
+                        needPro("Больше ${Pro.FREE_EXTRA} источников"); render()
+                    } else { Prefs.setCat(this@MainActivity, cat.id, it); render() }
                 })
             }
         }
@@ -350,7 +362,12 @@ class MainActivity : Activity() {
                 apps.map { it.first in sel }.toBooleanArray()) { _, i, on ->
                 if (on) sel += apps[i].first else sel -= apps[i].first
             }
-            .setPositiveButton("Готово") { _, _ -> Prefs.setCustom(this, sel); render() }
+            .setPositiveButton("Готово") { _, _ ->
+                val extra = Prefs.cats(this).count { it != "calendar" } + sel.size
+                if (!Pro.active(this) && extra > Pro.FREE_EXTRA) needPro("Больше ${Pro.FREE_EXTRA} источников")
+                else Prefs.setCustom(this, sel)
+                render()
+            }
             .setNegativeButton("Отмена", null)
             .show()
     }
@@ -358,10 +375,11 @@ class MainActivity : Activity() {
     // ================= НАСТРОЙКИ =================
     private fun buildSettings() {
         content.addView(h1("Настройки"))
+        proCard()
 
         card {
             addView(h2("Как к вам обращаться"))
-            addView(sub("Имя прозвучит в начале каждого уведомления"))
+            addView(sub("Имя прозвучит в начале каждого уведомления" + if (Pro.active(this@MainActivity)) "" else " · только в PRO"))
             addView(EditText(context).apply {
                 setText(Prefs.name(this@MainActivity))
                 hint = "Например: Павел"
@@ -421,9 +439,11 @@ class MainActivity : Activity() {
 
         card {
             addView(h2("Повтор напоминаний календаря"))
-            addView(sub("Пока не смахнёте уведомление, не больше 3 раз"))
+            addView(sub("Пока не смахнёте уведомление, не больше 3 раз" + if (Pro.active(this@MainActivity)) "" else " · PRO"))
             addView(radios(listOf(0 to "Не повторять", 1 to "Через 1 минуту", 5 to "Через 5 минут", 15 to "Через 15 минут"),
-                Prefs.repeatMin(this@MainActivity)) { Prefs.setRepeatMin(this@MainActivity, it) })
+                Prefs.repeatMin(this@MainActivity)) {
+                    if (it > 0 && needPro("Повтор напоминаний")) render() else Prefs.setRepeatMin(this@MainActivity, it)
+                })
         }
 
         card {
@@ -454,6 +474,88 @@ class MainActivity : Activity() {
         })
         content.addView(sub("Переписка никуда не отправляется. Сетевой синтезатор может передавать текст в интернет — " +
             "для полной приватности выберите офлайн-голос.\n\n(c) Павел Пилецкий").apply { setPadding(dp(4), dp(12), dp(4), 0) })
+    }
+
+    // ================= PRO =================
+    private fun proCard() {
+        val owner = Pro.owner(this)
+        val days = Pro.trialDaysLeft(this)
+        card(if (owner != null) round(SURFACE, 22) else glow()) {
+            addView(LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                addView(TextView(context).apply {
+                    text = "PRO"; textSize = 13f; typeface = Typeface.DEFAULT_BOLD; setTextColor(ON_LIME)
+                    background = round(LIME, 10); setPadding(dp(10), dp(3), dp(10), dp(3))
+                })
+                addView(TextView(context).apply {
+                    text = when {
+                        owner != null -> "  PRO активен"
+                        days > 0 -> "  Пробный период: ${daysWord(days)}"
+                        else -> "  Бесплатная версия"
+                    }
+                    textSize = 18f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE)
+                })
+            })
+            addView(sub(when {
+                owner != null -> "Спасибо за поддержку! Все функции открыты навсегда. Код привязан к $owner."
+                days > 0 -> "Все функции открыты. Потом — PRO за ${Pro.PRICE} один раз, без подписки и рекламы."
+                else -> "Работают календарь и ещё ${Pro.FREE_EXTRA} источника. PRO откроет всё — ${Pro.PRICE} один раз."
+            }).apply { setTextColor(Color.parseColor("#E4DEFF")) })
+            if (owner == null) addView(primary(if (days > 0) "Купить PRO за ${Pro.PRICE}" else "Получить PRO за ${Pro.PRICE}") { showPro() })
+        }
+    }
+
+    private fun daysWord(n: Int) = "$n " + when {
+        n % 10 == 1 && n % 100 != 11 -> "день"
+        n % 10 in 2..4 && n % 100 !in 12..14 -> "дня"
+        else -> "дней"
+    }
+
+    /** true — функция закрыта (и показан экран PRO) */
+    private fun needPro(feature: String): Boolean {
+        if (Pro.active(this)) return false
+        showPro(feature); return true
+    }
+
+    private fun showPro(feature: String? = null) {
+        val msg = buildString {
+            feature?.let { append("«$it» — функция PRO.\n\n") }
+            append("Что даёт PRO:\n")
+            append("• Любое число источников и «Все уведомления»\n")
+            append("• Точечные фильтры из истории\n")
+            append("• Обращение по имени\n")
+            append("• Повтор напоминаний календаря\n")
+            append("• Все будущие функции\n\n")
+            append("${Pro.PRICE} один раз, навсегда. Без подписки и рекламы.\n")
+            append("После оплаты вы получите код активации — введите его здесь. Код работает и после переустановки.")
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Не забыть PRO")
+            .setMessage(msg)
+            .setPositiveButton("Купить за ${Pro.PRICE}") { _, _ ->
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Pro.BUY_URL)))
+            }
+            .setNeutralButton("Ввести код") { _, _ -> enterCode() }
+            .setNegativeButton("Позже", null)
+            .show()
+    }
+
+    private fun enterCode() {
+        val input = EditText(this).apply {
+            hint = "Вставьте код из письма"; setTextColor(TEXT); setHintTextColor(MUTED)
+            setPadding(dp(20), dp(16), dp(20), dp(16))
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Код активации PRO")
+            .setView(input)
+            .setPositiveButton("Активировать") { _, _ ->
+                val code = input.text.toString()
+                val who = Pro.verify(code)
+                if (who != null) { Prefs.setProCode(this, code.trim()); toast("PRO активирован. Спасибо!") }
+                else toast("Код не подошёл. Проверьте, что скопировали его целиком.")
+                render()
+            }
+            .setNegativeButton("Отмена", null).show()
     }
 
     // ================= ГОЛОС =================

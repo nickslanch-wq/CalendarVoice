@@ -9,8 +9,8 @@ android {
         applicationId = "ru.piletsky.calendarvoice"
         minSdk = 26
         targetSdk = 35
-        versionCode = 6
-        versionName = "2.1"
+        versionCode = 7
+        versionName = "2.2"
     }
     signingConfigs {
         create("release") {

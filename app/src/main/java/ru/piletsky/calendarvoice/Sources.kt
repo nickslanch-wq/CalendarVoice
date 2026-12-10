@@ -43,10 +43,25 @@ object Sources {
 
     fun isEnabled(c: Context, pkg: String): Boolean {
         if (pkg == c.packageName) return false
-        if (Prefs.allApps(c)) return true
-        if (pkg in Prefs.custom(c)) return true
-        return catOf(c, pkg)?.id in Prefs.cats(c)
+        val cat = catOf(c, pkg)?.id
+        if (Pro.active(c)) {
+            if (Prefs.allApps(c)) return true
+            if (pkg in Prefs.custom(c)) return true
+            return cat in Prefs.cats(c)
+        }
+        // Бесплатная версия: календарь + FREE_EXTRA источников (первые по порядку)
+        if (cat == "calendar") return "calendar" in Prefs.cats(c)
+        val key = cat ?: pkg
+        return key in freeAllowed(c)
     }
+
+    /** Какие источники (кроме календаря) работают в бесплатной версии */
+    fun freeAllowed(c: Context): List<String> =
+        (CATS.map { it.id }.filter { it != "calendar" && it in Prefs.cats(c) } + Prefs.custom(c).sorted())
+            .take(Pro.FREE_EXTRA)
+
+    /** Сколько источников выбрано помимо календаря */
+    fun extraCount(c: Context) = Prefs.cats(c).count { it != "calendar" } + Prefs.custom(c).size
 
     fun label(c: Context, pkg: String): String? = try {
         val pm = c.packageManager
@@ -72,9 +87,11 @@ object Sources {
 
     /** Короткое описание активных источников для главной и статуса */
     fun summary(c: Context): Pair<Int, String> {
-        if (Prefs.allApps(c)) return -1 to "Все приложения"
-        val names = CATS.filter { it.id in Prefs.cats(c) }.map { it.title } +
-            Prefs.custom(c).mapNotNull { label(c, it) }
+        if (Prefs.allApps(c) && Pro.active(c)) return -1 to "Все приложения"
+        val names = if (Pro.active(c))
+            CATS.filter { it.id in Prefs.cats(c) }.map { it.title } + Prefs.custom(c).mapNotNull { label(c, it) }
+        else (listOf("calendar").filter { it in Prefs.cats(c) } + freeAllowed(c))
+            .map { id -> CATS.firstOrNull { it.id == id }?.title ?: label(c, id) ?: id }
         return names.size to names.joinToString(", ")
     }
 }

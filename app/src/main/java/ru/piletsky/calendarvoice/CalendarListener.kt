@@ -110,7 +110,7 @@ class CalendarListener : NotificationListenerService() {
     /** Повтор напоминаний календаря, пока уведомление не смахнут (максимум 3 раза) */
     private fun scheduleRepeat(key: String, phrase: String, n: Int) {
         val min = Prefs.repeatMin(this)
-        if (min <= 0 || n > 3) return
+        if (min <= 0 || n > 3 || !Pro.active(this)) return
         val r = Runnable {
             repeats.remove(key)
             if (Prefs.enabled(this) && silenceReason() == null) speaker.say("Повторяю. $phrase")

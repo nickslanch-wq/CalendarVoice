@@ -42,6 +42,10 @@ object Prefs {
         }
     }
 
+    // --- PRO ---
+    fun proCode(c: Context): String? = p(c).getString("pro_code", null)
+    fun setProCode(c: Context, v: String?) = p(c).edit().putString("pro_code", v).apply()
+
     // --- Обращение и содержание ---
     fun name(c: Context) = p(c).getString("name", "")!!.trim()
     fun setName(c: Context, v: String) = p(c).edit().putString("name", v).apply()
@@ -55,7 +59,8 @@ object Prefs {
     fun setRepeatMin(c: Context, v: Int) = p(c).edit().putInt("repeat_min", v).apply()
 
     /** Добавить обращение в начало фразы */
-    fun withName(c: Context, phrase: String) = name(c).let { if (it.isEmpty()) phrase else "$it, $phrase" }
+    fun withName(c: Context, phrase: String) =
+        name(c).let { if (it.isEmpty() || !Pro.active(c)) phrase else "$it, $phrase" }
 
     const val OUT_AUTO = 0
     const val OUT_SPEAKER = 1
