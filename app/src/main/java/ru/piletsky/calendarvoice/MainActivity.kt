@@ -1,4 +1,4 @@
-// Не забыть (c) Павел Пилецкий
+// Не забыть (c) Ник Сланченко · slanchenko.art
 @file:Suppress("DEPRECATION")
 
 package ru.piletsky.calendarvoice
@@ -133,13 +133,16 @@ class MainActivity : Activity() {
         tabBar.removeAllViews()
         TABS.forEachIndexed { i, t ->
             tabBar.addView(TextView(this).apply {
-                text = t; textSize = 13.5f; gravity = Gravity.CENTER; maxLines = 1
+                text = t; textSize = 13.5f; gravity = Gravity.CENTER; isSingleLine = true; maxLines = 1
+                setPadding(dp(2), 0, dp(2), 0)
+                // крупный шрифт в системе — надпись уменьшится, но останется в одну строку
+                setAutoSizeTextTypeUniformWithConfiguration(8, 14, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
                 setTextColor(if (i == tab) ON_LIME else MUTED)
                 typeface = if (i == tab) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
                 minHeight = dp(48)
                 if (i == tab) background = round(LIME, 24)
                 setOnClickListener { tab = i; render(); scroll.scrollTo(0, 0) }
-            }, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(3), 0, dp(3), 0) })
+            }, LinearLayout.LayoutParams(0, dp(48), 1f).apply { setMargins(dp(2), 0, dp(2), 0) })
         }
         if (granted()) StatusNotif.update(this)
     }
@@ -504,7 +507,13 @@ class MainActivity : Activity() {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/nickslanch-wq/CalendarVoice/blob/main/PRIVACY.md")))
         })
         content.addView(sub("Переписка никуда не отправляется. Сетевой синтезатор может передавать текст в интернет — " +
-            "для полной приватности выберите офлайн-голос.\n\n(c) Павел Пилецкий").apply { setPadding(dp(4), dp(12), dp(4), 0) })
+            "для полной приватности выберите офлайн-голос.").apply { setPadding(dp(4), dp(12), dp(4), 0) })
+        content.addView(TextView(this).apply {
+            text = "Создатель — Ник Сланченко · slanchenko.art"
+            textSize = 14f; setTextColor(LAVENDER); gravity = Gravity.CENTER
+            setPadding(dp(4), dp(20), dp(4), dp(8)); minHeight = dp(48)
+            setOnClickListener { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://slanchenko.art"))) }
+        })
     }
 
     // ================= PRO =================

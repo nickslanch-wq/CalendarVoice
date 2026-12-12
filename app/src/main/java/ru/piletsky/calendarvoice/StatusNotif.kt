@@ -1,4 +1,4 @@
-// Календарь с голосом (c) Павел Пилецкий
+// Не забыть (c) Ник Сланченко · slanchenko.art
 package ru.piletsky.calendarvoice
 
 import android.app.Notification

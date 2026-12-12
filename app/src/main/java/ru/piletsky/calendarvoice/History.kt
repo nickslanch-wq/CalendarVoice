@@ -1,4 +1,4 @@
-// Не забыть (c) Павел Пилецкий
+// Не забыть (c) Ник Сланченко · slanchenko.art
 package ru.piletsky.calendarvoice
 
 import android.os.Handler

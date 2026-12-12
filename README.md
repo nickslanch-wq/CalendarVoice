@@ -1,5 +1,5 @@
 # Не забыть
-Озвучивает уведомления Google/Samsung Календаря. (c) Павел Пилецкий
+Озвучивает уведомления Google/Samsung Календаря. (c) Ник Сланченко · slanchenko.art
 
 ## Получить APK через GitHub
 1. github.com → New repository → загрузить содержимое этой папки (Add file → Upload files, вместе с папкой .github).
