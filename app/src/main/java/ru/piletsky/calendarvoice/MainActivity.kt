@@ -61,7 +61,7 @@ class MainActivity : Activity() {
     private lateinit var tabBar: LinearLayout
     private lateinit var scroll: ScrollView
     private var tab = 0
-    private val TABS = listOf("Главная", "История", "Приложения", "Настройки")
+    private val TABS = listOf("Главная", "История", "Источники", "Настройки")
     private val timeFmt = SimpleDateFormat("HH:mm", Locale("ru"))
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
@@ -100,6 +100,7 @@ class MainActivity : Activity() {
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         tabBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
+            isBaselineAligned = false
             setBackgroundColor(SURFACE)
             setPadding(dp(6), dp(8), dp(6), dp(8))
         }
