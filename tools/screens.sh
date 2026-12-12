@@ -11,7 +11,6 @@ adb shell settings put global animator_duration_scale 0
 curl -sL -o rhvoice.apk https://f-droid.org/repo/com.github.olga_yakovleva.rhvoice.android_118040.apk && adb install -r rhvoice.apk || true
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb shell pm disable-user --user 0 com.google.android.apps.nexuslauncher || true; adb shell settings put global hide_error_dialogs 1 || true
-adb shell settings put system font_scale 1.3 || true
 adb shell pm grant $P android.permission.POST_NOTIFICATIONS || true
 adb shell cmd notification allow_listener $P/$P.CalendarListener
 adb shell am start -n $P/.MainActivity --ez demo true; sleep 5; adb shell am force-stop $P
