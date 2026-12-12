@@ -10,6 +10,16 @@ object Prefs {
     fun enabled(c: Context) = p(c).getBoolean("enabled", true)
     fun setEnabled(c: Context, v: Boolean) = p(c).edit().putBoolean("enabled", v).apply()
 
+    // --- Пауза (поспать днём): до какого времени молчим. Long.MAX_VALUE — пока не выключат ---
+    fun pauseUntil(c: Context) = p(c).getLong("pause_until", 0L)
+    fun setPauseUntil(c: Context, t: Long) = p(c).edit().putLong("pause_until", t).apply()
+    fun paused(c: Context) = System.currentTimeMillis() < pauseUntil(c)
+    fun pauseText(c: Context): String {
+        val t = pauseUntil(c)
+        return if (t == Long.MAX_VALUE) "пока не выключите"
+        else "до " + java.text.SimpleDateFormat("HH:mm", java.util.Locale("ru")).format(java.util.Date(t))
+    }
+
     // --- Источники ---
     fun allApps(c: Context) = p(c).getBoolean("all_apps", false)
     fun setAllApps(c: Context, v: Boolean) = p(c).edit().putBoolean("all_apps", v).apply()

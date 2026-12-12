@@ -19,7 +19,8 @@ object StatusNotif {
             NotificationChannel(CH, "Статус работы", NotificationManager.IMPORTANCE_LOW)
                 .apply { setShowBadge(false) }
         )
-        val text = if (!Prefs.enabled(c)) "Пауза — озвучка выключена" else buildString {
+        val paused = Prefs.paused(c)
+        val text = if (!Prefs.enabled(c)) "Озвучка выключена" else if (paused) "Пауза ${Prefs.pauseText(c)}, потом включусь сама" else buildString {
             val (n, list) = Sources.summary(c)
             append(if (n == 0) "Источники не выбраны" else "Слушаю: $list")
             append(" · ").append(Prefs.outputName(Prefs.output(c)))
@@ -30,11 +31,20 @@ object StatusNotif {
         )
         val n = Notification.Builder(c, CH)
             .setSmallIcon(R.drawable.ic_stat)
-            .setContentTitle(if (Prefs.enabled(c)) "Я на связи" else "Озвучка выключена")
+            .setContentTitle(when { !Prefs.enabled(c) -> "Озвучка выключена"; paused -> "Сплю 😴"; else -> "Я на связи" })
             .setContentText(text)
             .setOngoing(true)
             .setShowWhen(false)
             .setContentIntent(pi)
+            .apply {
+                if (Prefs.enabled(c)) {
+                    val min = if (paused) 0 else 60
+                    val bi = PendingIntent.getBroadcast(c, 1,
+                        Intent(c, PauseReceiver::class.java).setAction(Pause.ACTION).putExtra(Pause.EXTRA_MIN, min),
+                        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+                    addAction(Notification.Action.Builder(null, if (paused) "Продолжить" else "Пауза 1 ч", bi).build())
+                }
+            }
             .build()
         try { nm.notify(ID, n) } catch (_: SecurityException) { }
     }

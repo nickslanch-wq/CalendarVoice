@@ -113,6 +113,10 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        val pm = getSystemService(android.os.PowerManager::class.java)
+        Journal.log(this, "Открыто приложение ${ver()}: доступ ${if (granted()) "есть" else "НЕТ"}, " +
+            "служба ${if (CalendarListener.connected) "работает" else "НЕ подключена"}, " +
+            "батарея ${if (pm.isIgnoringBatteryOptimizations(packageName)) "без ограничений" else "с ограничениями"}")
         if (granted() && !CalendarListener.connected) {
             CalendarListener.rebind(this)
             content.postDelayed({ render() }, 1500)
@@ -158,7 +162,21 @@ class MainActivity : Activity() {
 
         card {
             addView(switchRow("Озвучивание включено", null, Prefs.enabled(this@MainActivity)) {
-                Prefs.setEnabled(this@MainActivity, it); render()
+                Prefs.setEnabled(this@MainActivity, it)
+                Journal.log(this@MainActivity, if (it) "Озвучка включена вручную" else "Озвучка выключена вручную")
+                StatusNotif.update(this@MainActivity); render()
+            })
+            val paused = Prefs.paused(this@MainActivity)
+            addView(switchRow("Пауза — поспать днём",
+                if (paused) "Молчу ${Prefs.pauseText(this@MainActivity)}, потом включусь сама"
+                else "Выключить на время — потом включусь сама", paused) { on ->
+                if (!on) { Pause.set(this@MainActivity, 0); render(); return@switchRow }
+                val opts = listOf(30 to "30 минут", 60 to "1 час", 90 to "1,5 часа", 120 to "2 часа", 180 to "3 часа", -1 to "Пока не выключу")
+                AlertDialog.Builder(this@MainActivity)
+                    .setTitle("Сколько молчать?")
+                    .setItems(opts.map { it.second }.toTypedArray()) { _, i -> Pause.set(this@MainActivity, opts[i].first); render() }
+                    .setOnCancelListener { render() }
+                    .show()
             })
         }
 
@@ -206,6 +224,8 @@ class MainActivity : Activity() {
         val nm = getSystemService(NotificationManager::class.java)
         if (nm.currentInterruptionFilter > NotificationManager.INTERRUPTION_FILTER_ALL)
             return St(false, "Режим «Не беспокоить»", "Пока он включён, я молчу.", null)
+        if (Prefs.paused(this)) return St(false, "Пауза — сплю 😴",
+            "Молчу ${Prefs.pauseText(this)}, потом включусь сама.", "Продолжить сейчас" to { Pause.set(this, 0); render() })
         if (Prefs.inQuietHours(this, Calendar.getInstance())) return St(false, "Тихие часы",
             "Молчу до ${Prefs.fmt(Prefs.quietTo(this))}.", null)
         if (Prefs.output(this) == Prefs.OUT_HEADPHONES && speaker.headphones() == null)
@@ -466,6 +486,12 @@ class MainActivity : Activity() {
         }
 
         card {
+            addView(h2("Журнал работы"))
+            addView(sub("Что приложение делало и почему промолчало: служба, синтезатор, звук, пауза. Тексты сообщений не записываются, журнал хранится только на телефоне."))
+            addView(secondary("Открыть журнал") { showJournal() })
+        }
+
+        card {
             addView(h2("Надёжность"))
             addView(sub(if (granted()) "✓ Доступ к уведомлениям есть" else "✗ Нет доступа к уведомлениям"))
             addView(secondary("Доступ к уведомлениям") { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) })
@@ -634,6 +660,28 @@ class MainActivity : Activity() {
     private fun shortName(n: String) = n.substringAfterLast('-').take(14)
 
     // ================= UI-ПОМОЩНИКИ =================
+    private fun ver() = try { packageManager.getPackageInfo(packageName, 0).versionName ?: "" } catch (_: Exception) { "" }
+
+    private fun showJournal() {
+        val lines = Journal.read(this)
+        val text = if (lines.isEmpty()) "Журнал пока пуст." else lines.joinToString("\n")
+        val tv = TextView(this).apply {
+            this.text = text; textSize = 12.5f; setTextColor(TEXT); typeface = Typeface.MONOSPACE
+            setTextIsSelectable(true); setPadding(dp(20), dp(12), dp(20), dp(12))
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Журнал (новые сверху)")
+            .setView(ScrollView(this).apply { addView(tv) })
+            .setPositiveButton("Поделиться") { _, _ ->
+                startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")
+                    .putExtra(Intent.EXTRA_SUBJECT, "Не забыть — журнал")
+                    .putExtra(Intent.EXTRA_TEXT, "Не забыть ${ver()}, Android ${android.os.Build.VERSION.RELEASE}, ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}\n\n$text"), "Отправить журнал"))
+            }
+            .setNeutralButton("Очистить") { _, _ -> Journal.clear(this); Toast.makeText(this, "Журнал очищен", Toast.LENGTH_SHORT).show() }
+            .setNegativeButton("Закрыть", null)
+            .show()
+    }
+
     private fun askBattery() {
         val pm = getSystemService(android.os.PowerManager::class.java)
         if (pm.isIgnoringBatteryOptimizations(packageName)) return

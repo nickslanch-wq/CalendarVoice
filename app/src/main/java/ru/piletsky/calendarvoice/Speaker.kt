@@ -41,14 +41,15 @@ class Speaker(private val ctx: Context) : TextToSpeech.OnInitListener {
         .build()
 
     override fun onInit(status: Int) {
-        if (status != TextToSpeech.SUCCESS) return
+        if (status != TextToSpeech.SUCCESS) { Journal.log(ctx, "Синтезатор не запустился (код $status, ${engine ?: "по умолчанию"})"); return }
+        Journal.log(ctx, "Синтезатор готов: ${engine ?: tts.defaultEngine}")
         tts.language = Locale("ru", "RU")
         applyVoice()
         tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(id: String?) {}
             override fun onDone(id: String?) { main.post { play(File(id ?: return@post)) } }
             @Deprecated("Deprecated in Java")
-            override fun onError(id: String?) { main.post { finish(id?.let { File(it) }) } }
+            override fun onError(id: String?) { Journal.log(ctx, "Ошибка синтеза речи"); main.post { finish(id?.let { File(it) }) } }
         })
         ready = true
         main.post { next() }
@@ -77,11 +78,13 @@ class Speaker(private val ctx: Context) : TextToSpeech.OnInitListener {
 
         // «Только наушники», а их нет — молчим
         if (Prefs.output(ctx) == Prefs.OUT_HEADPHONES && headphones() == null) {
+            Journal.log(ctx, "Молчу: выбрано «только наушники», а их нет")
             queue.clear(); abandonFocus(); return
         }
         // Фокус не дали (идёт звонок) — пробуем снова через 15 с, до 10 минут
         if (focus == null && !requestFocus()) {
-            if (++retries > 40) { queue.clear(); retries = 0; return }
+            if (retries == 0) Journal.log(ctx, "Звук занят (звонок/другое приложение) — жду")
+            if (++retries > 40) { Journal.log(ctx, "Звук был занят 10 минут — фраза пропущена"); queue.clear(); retries = 0; return }
             main.postDelayed({ next() }, 15_000)
             return
         }
@@ -90,7 +93,7 @@ class Speaker(private val ctx: Context) : TextToSpeech.OnInitListener {
         applyVoice()
         val file = File(ctx.cacheDir, "say_${System.nanoTime()}.wav")
         val r = tts.synthesizeToFile(queue.removeFirst(), Bundle(), file, file.absolutePath)
-        if (r != TextToSpeech.SUCCESS) finish(file)
+        if (r != TextToSpeech.SUCCESS) { Journal.log(ctx, "Синтезатор отказал (код $r)"); finish(file) }
     }
 
     private fun play(file: File) {
@@ -103,11 +106,12 @@ class Speaker(private val ctx: Context) : TextToSpeech.OnInitListener {
                 Prefs.OUT_HEADPHONES -> headphones()?.let { mp.setPreferredDevice(it) }
             }
             mp.setOnCompletionListener { finish(file) }
-            mp.setOnErrorListener { _, _, _ -> finish(file); true }
+            mp.setOnErrorListener { _, w, x -> Journal.log(ctx, "Ошибка плеера $w/$x"); finish(file); true }
             mp.prepare()
             mp.start()
             player = mp
         } catch (e: Exception) {
+            Journal.log(ctx, "Не удалось воспроизвести: ${e.javaClass.simpleName}")
             finish(file)
         }
     }

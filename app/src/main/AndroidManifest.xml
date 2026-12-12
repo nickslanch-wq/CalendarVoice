@@ -33,6 +33,8 @@
             </intent-filter>
         </activity>
 
+        <receiver android:name=".PauseReceiver" android:exported="false" />
+
         <service
             android:name=".CalendarListener"
             android:label="Не забыть"

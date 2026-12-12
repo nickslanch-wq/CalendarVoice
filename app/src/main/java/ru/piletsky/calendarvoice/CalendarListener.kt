@@ -30,9 +30,10 @@ class CalendarListener : NotificationListenerService() {
         speaker = Speaker(this)
     }
 
-    override fun onListenerConnected() { connected = true; StatusNotif.update(this) }
+    override fun onListenerConnected() { connected = true; Journal.log(this, "Служба подключена"); StatusNotif.update(this) }
     override fun onListenerDisconnected() {
         connected = false
+        Journal.log(this, "Служба отключена системой — прошу переподключить")
         StatusNotif.cancel(this)
         // система отвязала службу — просим подключить заново
         try { requestRebind(ComponentName(this, CalendarListener::class.java)) } catch (_: Exception) {}
@@ -48,7 +49,8 @@ class CalendarListener : NotificationListenerService() {
             val cn = ComponentName(ctx, CalendarListener::class.java)
             val pm = ctx.packageManager
             try {
-                pm.setComponentEnabledSetting(cn, PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP)
+                Journal.log(ctx, "Перезапуск службы")
+            pm.setComponentEnabledSetting(cn, PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP)
                 pm.setComponentEnabledSetting(cn, PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP)
                 requestRebind(cn)
             } catch (_: Exception) {}
@@ -85,6 +87,7 @@ class CalendarListener : NotificationListenerService() {
         }
         History.add(History.Item(System.currentTimeMillis(), pkg, label, channel, title, body,
             reason == null, reason ?: "озвучено"))
+        Journal.log(this, "$label: ${reason ?: "озвучиваю"}")
         if (reason != null) return
 
         val phrase = Prefs.withName(this, buildPhrase(label, cat?.id, title, body))
@@ -151,6 +154,7 @@ class CalendarListener : NotificationListenerService() {
         if (am.ringerMode != AudioManager.RINGER_MODE_NORMAL) return "беззвучный режим"
         val nm = getSystemService(NotificationManager::class.java)
         if (nm.currentInterruptionFilter > NotificationManager.INTERRUPTION_FILTER_ALL) return "«Не беспокоить»"
+        if (Prefs.paused(this)) return "пауза"
         if (Prefs.inQuietHours(this, Calendar.getInstance())) return "тихие часы"
         return null
     }
@@ -160,6 +164,7 @@ class CalendarListener : NotificationListenerService() {
         speaker.release()
         StatusNotif.cancel(this)
         connected = false
+        Journal.log(this, "Служба остановлена (onDestroy)")
         super.onDestroy()
     }
 
