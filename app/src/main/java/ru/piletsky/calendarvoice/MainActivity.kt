@@ -133,7 +133,7 @@ class MainActivity : Activity() {
         tabBar.removeAllViews()
         TABS.forEachIndexed { i, t ->
             tabBar.addView(TextView(this).apply {
-                text = t; textSize = 13.5f; gravity = Gravity.CENTER; isSingleLine = true; maxLines = 1
+                text = t; textSize = 13.5f; gravity = Gravity.CENTER; maxLines = 1
                 setPadding(dp(2), 0, dp(2), 0)
                 // крупный шрифт в системе — надпись уменьшится, но останется в одну строку
                 setAutoSizeTextTypeUniformWithConfiguration(8, 14, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
