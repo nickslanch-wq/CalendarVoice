@@ -7,6 +7,9 @@ import android.media.AudioManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.content.ComponentName
+import android.content.Context
+import android.content.pm.PackageManager
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import java.util.Calendar
@@ -27,8 +30,30 @@ class CalendarListener : NotificationListenerService() {
         speaker = Speaker(this)
     }
 
-    override fun onListenerConnected() = StatusNotif.update(this)
-    override fun onListenerDisconnected() = StatusNotif.cancel(this)
+    override fun onListenerConnected() { connected = true; StatusNotif.update(this) }
+    override fun onListenerDisconnected() {
+        connected = false
+        StatusNotif.cancel(this)
+        // система отвязала службу — просим подключить заново
+        try { requestRebind(ComponentName(this, CalendarListener::class.java)) } catch (_: Exception) {}
+    }
+
+    companion object {
+        @Volatile var connected = false
+        private val CODE_WORD = Regex("код|code|парол|подтвержд|verification", RegexOption.IGNORE_CASE)
+        private val CODE_DIGITS = Regex("\\b\\d{4,8}\\b")
+
+        /** Принудительно переподключить службу: выкл/вкл компонент + requestRebind. */
+        fun rebind(ctx: Context) {
+            val cn = ComponentName(ctx, CalendarListener::class.java)
+            val pm = ctx.packageManager
+            try {
+                pm.setComponentEnabledSetting(cn, PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP)
+                pm.setComponentEnabledSetting(cn, PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP)
+                requestRebind(cn)
+            } catch (_: Exception) {}
+        }
+    }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         val pkg = sbn.packageName
@@ -134,11 +159,8 @@ class CalendarListener : NotificationListenerService() {
         main.removeCallbacksAndMessages(null)
         speaker.release()
         StatusNotif.cancel(this)
+        connected = false
         super.onDestroy()
     }
 
-    companion object {
-        private val CODE_WORD = Regex("код|code|парол|подтвержд|verification", RegexOption.IGNORE_CASE)
-        private val CODE_DIGITS = Regex("\\b\\d{4,8}\\b")
-    }
 }

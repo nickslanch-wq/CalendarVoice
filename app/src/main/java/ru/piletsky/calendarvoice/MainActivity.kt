@@ -113,6 +113,10 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        if (granted() && !CalendarListener.connected) {
+            CalendarListener.rebind(this)
+            content.postDelayed({ render() }, 1500)
+        }
         History.onChange = { if (tab == 1) render() }
         render()
     }
@@ -188,6 +192,9 @@ class MainActivity : Activity() {
     private fun status(): St {
         if (!granted()) return St(false, "Нет доступа", "Без доступа к уведомлениям я ничего не слышу.",
             "Дать доступ" to { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) })
+        if (!CalendarListener.connected) return St(false, "Служба остановлена системой",
+            "Android выгрузил меня из памяти. Нажмите «Перезапустить», и разрешите работу в фоне, чтобы это не повторялось.",
+            "Перезапустить" to { CalendarListener.rebind(this); content.postDelayed({ render() }, 1500); askBattery() })
         if (!Prefs.enabled(this)) return St(false, "Озвучка выключена", "Включите переключатель ниже.", null)
         if (Sources.summary(this).first == 0) return St(false, "Нечего слушать", "Не выбрано ни одного источника.",
             "Выбрать приложения" to { tab = 2; render() })
@@ -462,11 +469,9 @@ class MainActivity : Activity() {
             addView(h2("Надёжность"))
             addView(sub(if (granted()) "✓ Доступ к уведомлениям есть" else "✗ Нет доступа к уведомлениям"))
             addView(secondary("Доступ к уведомлениям") { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) })
-            addView(secondary("Не усыплять приложение (батарея)") {
-                try {
-                    startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
-                } catch (e: Exception) { startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
-            })
+            addView(sub(if (CalendarListener.connected) "✓ Служба работает" else "✗ Служба остановлена системой"))
+            addView(secondary("Перезапустить службу") { CalendarListener.rebind(this@MainActivity); content.postDelayed({ render() }, 1500) })
+            addView(secondary("Не усыплять приложение (батарея)") { askBattery() })
         }
 
         content.addView(secondary("Политика конфиденциальности") {
@@ -629,6 +634,14 @@ class MainActivity : Activity() {
     private fun shortName(n: String) = n.substringAfterLast('-').take(14)
 
     // ================= UI-ПОМОЩНИКИ =================
+    private fun askBattery() {
+        val pm = getSystemService(android.os.PowerManager::class.java)
+        if (pm.isIgnoringBatteryOptimizations(packageName)) return
+        try {
+            startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
+        } catch (e: Exception) { startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
+    }
+
     private fun granted() = Settings.Secure.getString(contentResolver, "enabled_notification_listeners")
         ?.contains(packageName) == true
 
