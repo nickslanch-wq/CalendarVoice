@@ -22,5 +22,9 @@ const get = (q) => handler({ httpMethod: 'GET', queryStringParameters: q });
   assert.equal((await post(md5(`299.000000:7:p2:Shp_t=${T}`).toUpperCase())).body, 'OK7'); assert.equal((await post('bad')).statusCode, 400);
   assert.equal((await get({ a: 'buy', o: '7"><script>', t: T })).statusCode, 400); assert.equal((await get({})).statusCode, 400);
   global.fetch = async () => { throw new Error('нет сети'); }; assert.equal((await get({ a: 'check', o: '7', t: T })).statusCode, 503);
+  for (const type of ['pkcs8', 'sec1']) for (const j of ['\n', '', ' ', '\\n']) {
+    process.env.PRO_KEY = privateKey.export({ type, format: 'pem' }).trim().split('\n').join(j);
+    const [d2, s2] = _.proCode('9').split('.').map((x) => Buffer.from(x, 'base64url')); assert(crypto.verify('sha256', d2, publicKey, s2));
+  }
   console.log('ок');
 })();

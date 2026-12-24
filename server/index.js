@@ -57,8 +57,11 @@ async function state(inv, tok) {
 function proCode(inv) {
   let pem = env('PRO_KEY');
   if (!pem.includes('BEGIN')) pem = Buffer.from(pem, 'base64').toString('utf8');
+  // Поле в консоли однострочное и съедает переносы, поэтому берём только тело ключа
+  const der = Buffer.from(pem.replace(/-----[^-]+-----/g, '').replace(/\\n|\s/g, ''), 'base64');
+  const key = crypto.createPrivateKey({ key: der, format: 'der', type: pem.includes('EC PRIVATE KEY') ? 'sec1' : 'pkcs8' });
   const data = Buffer.from(`NZ1:заказ № ${inv}`, 'utf8');
-  return data.toString('base64url') + '.' + crypto.sign('sha256', data, pem.replace(/\\n/g, '\n')).toString('base64url');
+  return data.toString('base64url') + '.' + crypto.sign('sha256', data, key).toString('base64url');
 }
 
 function page(status, title, body, refresh) {
