@@ -44,4 +44,7 @@ tap_text "Источники"; shot 03-apps
 tap_text "Настройки"; shot 04-settings
 adb shell input swipe 540 1900 540 700 400; sleep 1; shot 05-settings-voice
 adb shell input swipe 540 1900 540 500 400; sleep 1; shot 06-settings-sound
+# возврат с оплаты: неверный код не должен включать PRO
+adb shell am start -a android.intent.action.VIEW -d "ozvuch://pro?code=bad.code" ; shot 07-pro-badcode
+adb shell am start -n $P/.MainActivity; tap_text "Главная"; tap_text "Купить PRO за 299 ₽"; shot 08-pro-dialog
 ls -la $OUT

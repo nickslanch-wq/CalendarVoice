@@ -106,8 +106,30 @@ class MainActivity : Activity() {
         }
         root.addView(tabBar, LinearLayout.LayoutParams(-1, -2))
         setContentView(root)
+        if (savedInstanceState == null) activateFrom(intent)
 
         if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
+    }
+
+    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); setIntent(intent); activateFrom(intent) }
+
+    /** Возврат с оплаты: ozvuch://pro?code=… */
+    private fun activateFrom(i: Intent?) {
+        val uri = i?.data?.takeIf { it.scheme == "ozvuch" && it.host == "pro" } ?: return
+        i.data = null
+        activate(uri.getQueryParameter("code").orEmpty())
+    }
+
+    private fun activate(code: String) {
+        if (Pro.verify(code) != null) {
+            Prefs.setProCode(this, code.trim()); Prefs.setOrders(this, emptyList())
+            toast("PRO активирован. Спасибо!")
+        } else toast("Код не подошёл. Проверьте, что скопировали его целиком.")
+    }
+
+    private fun openWeb(url: String) {
+        try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+        catch (e: android.content.ActivityNotFoundException) { toast("Не нашёлся браузер") }
     }
 
     override fun onSaveInstanceState(out: Bundle) { super.onSaveInstanceState(out); out.putInt("tab", tab) }
@@ -538,11 +560,14 @@ class MainActivity : Activity() {
                 })
             })
             addView(sub(when {
-                owner != null -> "Спасибо за поддержку! Все функции открыты навсегда. Код привязан к $owner."
+                owner != null -> "Спасибо за поддержку! Все функции открыты навсегда. Покупка: $owner."
                 days > 0 -> "Все функции открыты. Потом — PRO за ${Pro.PRICE} один раз, без подписки и рекламы."
                 else -> "Работают календарь и ещё ${Pro.FREE_EXTRA} источника. PRO откроет всё — ${Pro.PRICE} один раз."
             }).apply { setTextColor(Color.parseColor("#E4DEFF")) })
-            if (owner == null) addView(primary(if (days > 0) "Купить PRO за ${Pro.PRICE}" else "Получить PRO за ${Pro.PRICE}") { showPro() })
+            if (owner == null) {
+                addView(primary(if (days > 0) "Купить PRO за ${Pro.PRICE}" else "Получить PRO за ${Pro.PRICE}") { showPro() })
+                Pro.checkUrl(context)?.let { url -> addView(secondary("Я уже оплатил, проверить") { openWeb(url) }) }
+            }
         }
     }
 
@@ -568,13 +593,13 @@ class MainActivity : Activity() {
             append("• Повтор напоминаний календаря\n")
             append("• Все будущие функции\n\n")
             append("${Pro.PRICE} один раз, навсегда. Без подписки и рекламы.\n")
-            append("Как получить код: оплатите ${Pro.PRICE} по кнопке «Купить», затем напишите на ${Pro.SUPPORT_EMAIL} — время оплаты и вашу почту. Код придёт в течение суток. Введите его здесь — он работает и после переустановки.")
+            append("После оплаты нажмите «Включить PRO», и всё откроется само. Вопросы: ${Pro.SUPPORT_EMAIL}")
         }
         AlertDialog.Builder(this)
             .setTitle("Озвучь PRO")
             .setMessage(msg)
             .setPositiveButton("Купить за ${Pro.PRICE}") { _, _ ->
-                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Pro.BUY_URL)))
+                openWeb(Pro.buyUrl(this))
             }
             .setNeutralButton("Ввести код") { _, _ -> enterCode() }
             .setNegativeButton("Позже", null)
@@ -583,17 +608,14 @@ class MainActivity : Activity() {
 
     private fun enterCode() {
         val input = EditText(this).apply {
-            hint = "Вставьте код из письма"; setTextColor(TEXT); setHintTextColor(MUTED)
+            hint = "Вставьте код"; setTextColor(TEXT); setHintTextColor(MUTED)
             setPadding(dp(20), dp(16), dp(20), dp(16))
         }
         AlertDialog.Builder(this)
             .setTitle("Код активации PRO")
             .setView(input)
             .setPositiveButton("Активировать") { _, _ ->
-                val code = input.text.toString()
-                val who = Pro.verify(code)
-                if (who != null) { Prefs.setProCode(this, code.trim()); toast("PRO активирован. Спасибо!") }
-                else toast("Код не подошёл. Проверьте, что скопировали его целиком.")
+                activate(input.text.toString())
                 render()
             }
             .setNegativeButton("Отмена", null).show()

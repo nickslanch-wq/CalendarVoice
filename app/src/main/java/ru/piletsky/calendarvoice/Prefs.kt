@@ -56,6 +56,12 @@ object Prefs {
     fun proCode(c: Context): String? = p(c).getString("pro_code", null)
     fun setProCode(c: Context, v: String?) = p(c).edit().putString("pro_code", v).apply()
 
+    fun orders(c: Context) = p(c).getString("pro_orders", "")!!.split(',').filter { it.isNotEmpty() }
+    fun setOrders(c: Context, v: List<String>) = p(c).edit().putString("pro_orders", v.joinToString(",")).apply()
+    fun orderKey(c: Context): String = p(c).getString("pro_order_key", null) ?: ByteArray(16)
+        .also { java.security.SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
+        .also { p(c).edit().putString("pro_order_key", it).apply() }
+
     // --- Обращение и содержание ---
     fun name(c: Context) = p(c).getString("name", "")!!.trim()
     fun setName(c: Context, v: String) = p(c).edit().putString("name", v).apply()
