@@ -1,5 +1,5 @@
 #!/bin/bash
-# Скриншоты «Не забыть» в эмуляторе для RuStore
+# Скриншоты «Озвучь» в эмуляторе для RuStore
 set -x
 P=ru.piletsky.calendarvoice
 OUT=shots; mkdir -p $OUT
@@ -40,7 +40,7 @@ adb shell date
 adb shell am start -n $P/.MainActivity --ez demo true; sleep 6
 shot 01-main
 tap_text "История"; shot 02-history
-tap_text "Приложения"; shot 03-apps
+tap_text "Источники"; shot 03-apps
 tap_text "Настройки"; shot 04-settings
 adb shell input swipe 540 1900 540 700 400; sleep 1; shot 05-settings-voice
 adb shell input swipe 540 1900 540 500 400; sleep 1; shot 06-settings-sound

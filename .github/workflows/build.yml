@@ -37,13 +37,13 @@ jobs:
         with: { name: CalendarWithVoice-apk, path: CalendarWithVoice.apk }
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: v2.7.${{ github.run_number }}
-          name: Не забыть v2.7.${{ github.run_number }} (${{ env.SIGN }})
+          tag_name: v2.8.${{ github.run_number }}
+          name: Озвучь v2.8.${{ github.run_number }} (${{ env.SIGN }})
           files: CalendarWithVoice.apk
       - name: APK в ветку apk (для загрузки в RuStore)
         run: |
-          mkdir -p /tmp/apkout && cp CalendarWithVoice.apk /tmp/apkout/NeZabyt-${{ github.run_number }}.apk
+          mkdir -p /tmp/apkout && cp CalendarWithVoice.apk /tmp/apkout/Ozvuch-${{ github.run_number }}.apk
           git config user.name "build-bot"; git config user.email "build-bot@users.noreply.github.com"
           git checkout --orphan apk && git rm -rf --cached . >/dev/null
-          cp /tmp/apkout/*.apk . && git add -f NeZabyt-*.apk && git commit -m "APK ${{ env.SIGN }}"
+          cp /tmp/apkout/*.apk . && git add -f Ozvuch-*.apk && git commit -m "APK ${{ env.SIGN }}"
           git push -f origin apk

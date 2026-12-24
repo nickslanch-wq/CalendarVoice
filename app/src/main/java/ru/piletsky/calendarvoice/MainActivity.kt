@@ -1,4 +1,4 @@
-// Не забыть (c) Ник Сланченко · slanchenko.art
+// Озвучь (c) Ник Сланченко · slanchenko.art
 @file:Suppress("DEPRECATION")
 
 package ru.piletsky.calendarvoice
@@ -150,7 +150,7 @@ class MainActivity : Activity() {
 
     // ================= ГЛАВНАЯ =================
     private fun buildMain() {
-        content.addView(h1("Не забыть"))
+        content.addView(h1("Озвучь"))
 
         val st = status()
         card(if (st.ok) glow() else round(WARN, 24)) {
@@ -571,7 +571,7 @@ class MainActivity : Activity() {
             append("Как получить код: оплатите ${Pro.PRICE} по кнопке «Купить», затем напишите на ${Pro.SUPPORT_EMAIL} — время оплаты и вашу почту. Код придёт в течение суток. Введите его здесь — он работает и после переустановки.")
         }
         AlertDialog.Builder(this)
-            .setTitle("Не забыть PRO")
+            .setTitle("Озвучь PRO")
             .setMessage(msg)
             .setPositiveButton("Купить за ${Pro.PRICE}") { _, _ ->
                 startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Pro.BUY_URL)))
@@ -684,8 +684,8 @@ class MainActivity : Activity() {
             .setView(ScrollView(this).apply { addView(tv) })
             .setPositiveButton("Поделиться") { _, _ ->
                 startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")
-                    .putExtra(Intent.EXTRA_SUBJECT, "Не забыть — журнал")
-                    .putExtra(Intent.EXTRA_TEXT, "Не забыть ${ver()}, Android ${android.os.Build.VERSION.RELEASE}, ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}\n\n$text"), "Отправить журнал"))
+                    .putExtra(Intent.EXTRA_SUBJECT, "Озвучь — журнал")
+                    .putExtra(Intent.EXTRA_TEXT, "Озвучь ${ver()}, Android ${android.os.Build.VERSION.RELEASE}, ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}\n\n$text"), "Отправить журнал"))
             }
             .setNeutralButton("Очистить") { _, _ -> Journal.clear(this); Toast.makeText(this, "Журнал очищен", Toast.LENGTH_SHORT).show() }
             .setNegativeButton("Закрыть", null)
